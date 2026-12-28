@@ -247,6 +247,17 @@ html, body {
   gap: 12px;
 }
 
+.checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
 .control-block {
   display: flex;
   align-items: center;
@@ -466,12 +477,24 @@ html, body {
 .clef-indicator {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.card-type-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-amber);
+  background: var(--accent-amber-soft);
+  border: 1px solid #fcd34d;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 
 .range-tag {
@@ -660,6 +683,12 @@ html, body {
   border-bottom: 3px solid #d97706;
 }
 
+.white-key.key-held {
+  background: #86efac !important;
+  border-color: #16a34a;
+  color: #14532d;
+}
+
 .white-key.key-correct {
   background: #22c55e !important;
   border-color: #15803d;
@@ -685,6 +714,11 @@ html, body {
   background: var(--accent-amber-soft);
   padding: 1px 2px;
   border-radius: 3px;
+}
+
+.white-key.key-held .key-label {
+  color: #14532d;
+  background: transparent;
 }
 
 .white-key.key-correct .key-label,
@@ -713,6 +747,12 @@ html, body {
 .black-key:active,
 .black-key.key-active {
   transform: translateY(2px);
+}
+
+.black-key.key-held {
+  background: #4ade80 !important;
+  border-color: #15803d;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.55);
 }
 
 .black-key.key-correct {
@@ -791,17 +831,20 @@ html, body {
     gap: 8px;
   }
 
-  .control-block-clef {
+  .control-block-clef,
+  .control-block-mode {
     width: 100%;
     justify-content: space-between;
   }
 
-  .control-block-clef .segmented-control {
+  .control-block-clef .segmented-control,
+  .control-block-mode .segmented-control {
     flex: 1;
     display: flex;
   }
 
-  .control-block-clef .segment-btn {
+  .control-block-clef .segment-btn,
+  .control-block-mode .segment-btn {
     flex: 1;
     text-align: center;
     padding: 6px 8px;
@@ -811,6 +854,12 @@ html, body {
     width: 100%;
     justify-content: space-between;
     gap: 8px;
+  }
+
+  .checkbox-row {
+    flex: 1;
+    display: flex;
+    gap: 6px;
   }
 
   .checkbox-toggle {
@@ -920,39 +969,47 @@ html, body {
   }
 
   .controls-panel {
-    padding: 9px 10px;
+    padding: 8px 10px;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
   }
 
   .settings-group {
     flex-direction: column;
     align-items: stretch;
+    gap: 5px;
+  }
+
+  .control-block-clef,
+  .control-block-mode {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
     gap: 6px;
   }
 
-  .control-block-clef {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
+  .control-block-clef .control-label,
+  .control-block-mode .control-label {
+    min-width: 36px;
+    font-size: 0.68rem;
   }
 
   .segmented-control {
     display: flex;
-    width: 100%;
+    flex: 1;
   }
 
   .segment-btn {
     flex: 1;
-    padding: 5px 6px;
-    font-size: 0.76rem;
+    padding: 4px 5px;
+    font-size: 0.74rem;
   }
 
   .control-row-secondary {
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 5px;
   }
 
   .control-row-secondary .control-block {
@@ -961,14 +1018,23 @@ html, body {
 
   .ledger-select {
     flex: 1;
-    padding: 5px 8px;
-    font-size: 0.78rem;
+    padding: 4px 8px;
+    font-size: 0.76rem;
+  }
+
+  .checkbox-row {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+    width: 100%;
   }
 
   .checkbox-toggle {
+    flex: 1;
     justify-content: center;
-    padding: 5px 8px;
-    font-size: 0.76rem;
+    padding: 4px 6px;
+    gap: 5px;
+    font-size: 0.72rem;
   }
 
   .stats-group {

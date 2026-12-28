@@ -18,7 +18,7 @@
         <div class="brand-mark" aria-hidden="true">&#9839;</div>
         <div class="brand-titles">
           <h1>FP-30X Sight-Reading</h1>
-          <p class="brand-subtitle">Whole-note flashcards • 0–4 Ledger Lines • Exact Octave</p>
+          <p class="brand-subtitle">Notes &amp; Triad Chords • 0–4 Ledger Lines • Exact Octave</p>
         </div>
       </div>
 
@@ -66,6 +66,21 @@
             </div>
           </div>
 
+          <div class="control-block control-block-mode">
+            <span class="control-label">Mode</span>
+            <div class="segmented-control" role="group" aria-label="Practice Mode Selection">
+              <button id="mode-btn-notes" type="button" class="segment-btn active" data-mode="notes" aria-pressed="true">
+                Notes
+              </button>
+              <button id="mode-btn-triads" type="button" class="segment-btn" data-mode="triads" aria-pressed="false">
+                Triads
+              </button>
+              <button id="mode-btn-mixed" type="button" class="segment-btn" data-mode="mixed" aria-pressed="false">
+                Mixed
+              </button>
+            </div>
+          </div>
+
           <div class="control-row-secondary">
             <div class="control-block">
               <label class="control-label" for="select-ledger-lines">Ledger</label>
@@ -78,10 +93,17 @@
               </select>
             </div>
 
-            <label class="checkbox-toggle" for="toggle-accidentals">
-              <input id="toggle-accidentals" type="checkbox" />
-              <span>Sharps &amp; Flats (&#9839;/&#9837;)</span>
-            </label>
+            <div class="checkbox-row">
+              <label class="checkbox-toggle" for="toggle-accidentals">
+                <input id="toggle-accidentals" type="checkbox" />
+                <span>Sharps &amp; Flats (&#9839;/&#9837;)</span>
+              </label>
+
+              <label id="inversions-toggle-label" class="checkbox-toggle is-hidden" for="toggle-inversions" title="Include 1st and 2nd triad inversions">
+                <input id="toggle-inversions" type="checkbox" />
+                <span>Inversions</span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -122,6 +144,7 @@
           <div class="card-meta-row">
             <div class="clef-indicator">
               <span id="current-clef-label">Treble Clef (G)</span>
+              <span id="card-type-badge" class="card-type-badge is-hidden">Triad</span>
             </div>
             <div class="card-meta-right">
               <span id="current-range-tag" class="range-tag">F3 – E6 (3 ledger lines)</span>
@@ -132,7 +155,7 @@
           </div>
 
           <div class="staff-viewport">
-            <svg id="staff-svg" viewBox="0 0 520 310" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Musical staff flashcard showing a whole note"></svg>
+            <svg id="staff-svg" viewBox="0 0 520 310" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Musical staff flashcard showing a whole note or triad chord"></svg>
           </div>
 
           <div id="feedback-banner" class="feedback-banner feedback-waiting">
@@ -148,7 +171,7 @@
           <div class="piano-header">
             <div class="piano-title-group">
               <span class="piano-title">88-Key Monitor (A0–C8)</span>
-              <span class="piano-subtitle">Amber bar = active clef range • Tap keys to test</span>
+              <span id="piano-subtitle" class="piano-subtitle">Amber bar = active clef range • Tap keys to test</span>
             </div>
             <button id="btn-toggle-piano" type="button" class="btn-secondary btn-toggle-piano" aria-expanded="true">
               Hide Keys
