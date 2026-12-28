@@ -18,7 +18,7 @@
         <div class="brand-mark" aria-hidden="true">&#9839;</div>
         <div class="brand-titles">
           <h1>FP-30X Sight-Reading</h1>
-          <p class="brand-subtitle">Notes &amp; Triad Chords • 0–4 Ledger Lines • Exact Octave</p>
+          <p class="brand-subtitle">Notes, Triads &amp; 7th Chords • 0–4 Ledger Lines • Exact Octave</p>
         </div>
       </div>
 
@@ -69,11 +69,11 @@
           <div class="control-block control-block-mode">
             <span class="control-label">Mode</span>
             <div class="segmented-control" role="group" aria-label="Practice Mode Selection">
-              <button id="mode-btn-notes" type="button" class="segment-btn active" data-mode="notes" aria-pressed="true">
+              <button id="mode-btn-notes" type="button" class="segment-btn" data-mode="notes" aria-pressed="false">
                 Notes
               </button>
-              <button id="mode-btn-triads" type="button" class="segment-btn" data-mode="triads" aria-pressed="false">
-                Triads
+              <button id="mode-btn-chords" type="button" class="segment-btn active" data-mode="chords" aria-pressed="true" title="Major, Minor &amp; 7th chords">
+                Chords
               </button>
               <button id="mode-btn-mixed" type="button" class="segment-btn" data-mode="mixed" aria-pressed="false">
                 Mixed
@@ -99,8 +99,8 @@
                 <span>Sharps &amp; Flats (&#9839;/&#9837;)</span>
               </label>
 
-              <label id="inversions-toggle-label" class="checkbox-toggle is-hidden" for="toggle-inversions" title="Include 1st and 2nd triad inversions">
-                <input id="toggle-inversions" type="checkbox" />
+              <label id="inversions-toggle-label" class="checkbox-toggle" for="toggle-inversions" title="Include chord inversions (1st, 2nd &amp; 3rd)">
+                <input id="toggle-inversions" type="checkbox" checked />
                 <span>Inversions</span>
               </label>
             </div>
@@ -144,7 +144,7 @@
           <div class="card-meta-row">
             <div class="clef-indicator">
               <span id="current-clef-label">Treble Clef (G)</span>
-              <span id="card-type-badge" class="card-type-badge is-hidden">Triad</span>
+              <span id="card-type-badge" class="card-type-badge">Triad</span>
             </div>
             <div class="card-meta-right">
               <span id="current-range-tag" class="range-tag">F3 – E6 (3 ledger lines)</span>
@@ -155,12 +155,12 @@
           </div>
 
           <div class="staff-viewport">
-            <svg id="staff-svg" viewBox="0 0 520 310" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Musical staff flashcard showing a whole note or triad chord"></svg>
+            <svg id="staff-svg" viewBox="0 0 520 310" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Musical staff flashcard showing a whole note, triad, or 7th chord"></svg>
           </div>
 
           <div id="feedback-banner" class="feedback-banner feedback-waiting">
             <div class="feedback-main">
-              <span id="feedback-main-text">Play the note on your Roland FP-30X</span>
+              <span id="feedback-main-text">Play the chord on your Roland FP-30X</span>
             </div>
             <span id="feedback-detail-text" class="feedback-detail"></span>
           </div>

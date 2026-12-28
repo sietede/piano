@@ -12,11 +12,10 @@ const SHARP_CAPABLE_INDICES = new Set([0, 1, 3, 4, 5]); // C#, D#, F#, G#, A#
 const FLAT_CAPABLE_INDICES = new Set([1, 2, 4, 5, 6]);  // Db, Eb, Gb, Ab, Bb
 
 /**
- * Canonical Major & Minor triad roots (all 12 keys, standard sheet-music spellings
- * with no double accidentals or white-key accidentals like E# or Cb).
- * Enharmonic keys (F#/Gb Major and D#/Eb Minor) include both common spellings.
+ * Canonical Major, Minor, and Dominant 7th chord roots (all 12 keys, standard sheet-music spellings).
+ * Enharmonic triad keys (F#/Gb Major and D#/Eb Minor) include both common spellings.
  */
-const TRIAD_ROOT_SPECS = [
+const CHORD_ROOT_SPECS = [
   // Major triads
   { letterIndex: 0, accidental: '',  quality: 'major' }, // C Major  (white keys)
   { letterIndex: 1, accidental: '♭', quality: 'major' }, // Db Major
@@ -44,13 +43,33 @@ const TRIAD_ROOT_SPECS = [
   { letterIndex: 4, accidental: '♯', quality: 'minor' }, // G# Minor
   { letterIndex: 5, accidental: '',  quality: 'minor' }, // A Minor  (white keys)
   { letterIndex: 6, accidental: '♭', quality: 'minor' }, // Bb Minor
-  { letterIndex: 6, accidental: '',  quality: 'minor' }  // B Minor
+  { letterIndex: 6, accidental: '',  quality: 'minor' }, // B Minor
+  // Dominant 7th chords (1-3-5-b7)
+  { letterIndex: 0, accidental: '',  quality: 'seventh' }, // C7
+  { letterIndex: 1, accidental: '♭', quality: 'seventh' }, // Db7
+  { letterIndex: 1, accidental: '',  quality: 'seventh' }, // D7
+  { letterIndex: 2, accidental: '♭', quality: 'seventh' }, // Eb7
+  { letterIndex: 2, accidental: '',  quality: 'seventh' }, // E7
+  { letterIndex: 3, accidental: '',  quality: 'seventh' }, // F7
+  { letterIndex: 3, accidental: '♯', quality: 'seventh' }, // F#7
+  { letterIndex: 4, accidental: '',  quality: 'seventh' }, // G7  (white keys)
+  { letterIndex: 5, accidental: '♭', quality: 'seventh' }, // Ab7
+  { letterIndex: 5, accidental: '',  quality: 'seventh' }, // A7
+  { letterIndex: 6, accidental: '♭', quality: 'seventh' }, // Bb7
+  { letterIndex: 6, accidental: '',  quality: 'seventh' }  // B7
 ];
 
-const INVERSION_CONFIG = [
+const TRIAD_INVERSION_CONFIG = [
   { inversion: 0, label: '',        order: [0, 1, 2], relSteps: [0, 2, 4] }, // Root position
   { inversion: 1, label: '1st inv', order: [1, 2, 0], relSteps: [0, 2, 5] }, // 1st inversion
   { inversion: 2, label: '2nd inv', order: [2, 0, 1], relSteps: [0, 3, 5] }  // 2nd inversion
+];
+
+const SEVENTH_INVERSION_CONFIG = [
+  { inversion: 0, label: '',        order: [0, 1, 2, 3], relSteps: [0, 2, 4, 6] }, // Root position (7)
+  { inversion: 1, label: '1st inv', order: [1, 2, 3, 0], relSteps: [0, 2, 4, 5] }, // 1st inversion (6/5)
+  { inversion: 2, label: '2nd inv', order: [2, 3, 0, 1], relSteps: [0, 2, 3, 5] }, // 2nd inversion (4/3)
+  { inversion: 3, label: '3rd inv', order: [3, 0, 1, 2], relSteps: [0, 1, 3, 5] }  // 3rd inversion (4/2)
 ];
 
 /**
@@ -86,18 +105,18 @@ let wholeNoteMaskCounter = 0;
 // Application State
 const state = {
   clefMode: 'both',           // 'treble' | 'bass' | 'both'
-  practiceMode: 'notes',      // 'notes' | 'triads' | 'mixed'
+  practiceMode: 'chords',     // 'notes' | 'chords' | 'mixed'
   ledgerLines: 3,             // 0 | 1 | 2 | 3 | 4
   includeAccidentals: false,  // checkbox state for sharps & flats
-  includeInversions: false,   // checkbox state for 1st & 2nd triad inversions
-  currentCard: null,          // single-note or triad card object
+  includeInversions: true,    // checkbox state for chord inversions (default ON)
+  currentCard: null,          // single-note or chord card object
   wrongGhostNotes: [],        // ghost note(s) on staff when user presses wrong key(s)
   cardStartTime: 0,
   hadErrorOnCurrentCard: false,
   isTransitioning: false,
   transitionTimer: null,
 
-  // Active key tracking for simultaneous triad chord detection
+  // Active key tracking for simultaneous chord detection (3-note triads & 4-note 7ths)
   heldMidiNotes: new Set(),
   staleHeldNotes: new Set(),
   toggledScreenKeys: new Set(),
@@ -172,11 +191,17 @@ function buildNoteFromStep(clefId, stepOffset, accidental = '') {
 }
 
 /**
- * Build the 3 diatonically spelled pitch-class voices (root, 3rd, 5th) for a triad spec.
+ * Build the diatonically spelled pitch-class voices for a Major, Minor, or Dominant 7th chord.
  */
-function buildTriadVoices(spec) {
-  const intervals = spec.quality === 'major' ? [0, 4, 7] : [0, 3, 7];
-  const diatonicOffsets = [0, 2, 4];
+function buildChordVoices(spec) {
+  const isSeventh = spec.quality === 'seventh';
+  const intervals =
+    spec.quality === 'major'
+      ? [0, 4, 7]
+      : spec.quality === 'minor'
+        ? [0, 3, 7]
+        : [0, 4, 7, 10];
+  const diatonicOffsets = isSeventh ? [0, 2, 4, 6] : [0, 2, 4];
   const rootSemitone =
     (NATURAL_SEMITONES[spec.letterIndex] + accidentalToSemitone(spec.accidental) + 12) % 12;
 
@@ -197,8 +222,23 @@ function buildTriadVoices(spec) {
   const hasAccidentals = voices.some((v) => v.accidental !== '');
   const preferFlat = voices.some((v) => v.accidental === '♭') && !voices.some((v) => v.accidental === '♯');
   const rootName = voices[0].pitchName;
-  const qualityLabel = spec.quality === 'major' ? 'Major' : 'Minor';
-  const shortSymbol = spec.quality === 'major' ? rootName : `${rootName}m`;
+
+  let chordName;
+  let shortSymbol;
+  let badgeKind;
+  if (spec.quality === 'major') {
+    chordName = `${rootName} Major`;
+    shortSymbol = rootName;
+    badgeKind = 'Triad';
+  } else if (spec.quality === 'minor') {
+    chordName = `${rootName} Minor`;
+    shortSymbol = `${rootName}m`;
+    badgeKind = 'Triad';
+  } else {
+    chordName = `${rootName}7`;
+    shortSymbol = `${rootName}7`;
+    badgeKind = '7th';
+  }
 
   return {
     voices,
@@ -206,12 +246,14 @@ function buildTriadVoices(spec) {
     preferFlat,
     rootName,
     quality: spec.quality,
-    chordName: `${rootName} ${qualityLabel}`,
-    shortSymbol
+    isSeventh,
+    chordName,
+    shortSymbol,
+    badgeKind
   };
 }
 
-const TRIAD_DEFINITIONS = TRIAD_ROOT_SPECS.map(buildTriadVoices);
+const CHORD_DEFINITIONS = CHORD_ROOT_SPECS.map(buildChordVoices);
 
 /**
  * Compute step bounds, MIDI range, and human-readable label for a clef + N ledger lines (0..4).
@@ -312,10 +354,10 @@ function getSingleNoteCandidatePool(clefId, includeAccidentals, ledgerLines = st
 }
 
 /**
- * Generate the pool of triad chord candidate flashcards for a clef, ledger count,
- * accidental setting, and inversion setting.
+ * Generate candidate chord flashcards grouped by quality ('major', 'minor', 'seventh')
+ * for a clef, ledger count, accidental setting, and inversion setting.
  */
-function getTriadCandidatePool(
+function getChordCandidatePoolsByQuality(
   clefId,
   includeAccidentals,
   includeInversions,
@@ -323,17 +365,23 @@ function getTriadCandidatePool(
 ) {
   const { minStep, maxStep } = getClefStepBounds(clefId, ledgerLines);
   const baseDiatonic = CLEF_CONFIG[clefId].baseDiatonic;
-  const allowedInversions = includeInversions ? INVERSION_CONFIG : [INVERSION_CONFIG[0]];
 
-  const naturals = [];
-  const accidentals = [];
+  const pools = {
+    major: { naturals: [], accidentals: [] },
+    minor: { naturals: [], accidentals: [] },
+    seventh: { naturals: [], accidentals: [] }
+  };
 
-  for (const def of TRIAD_DEFINITIONS) {
+  for (const def of CHORD_DEFINITIONS) {
     if (!includeAccidentals && def.hasAccidentals) continue;
+
+    const invTable = def.isSeventh ? SEVENTH_INVERSION_CONFIG : TRIAD_INVERSION_CONFIG;
+    const allowedInversions = includeInversions ? invTable : [invTable[0]];
+    const bucket = pools[def.quality];
 
     for (const invCfg of allowedInversions) {
       const orderedVoices = invCfg.order.map((idx) => def.voices[idx]);
-      const span = invCfg.relSteps[2];
+      const span = invCfg.relSteps[invCfg.relSteps.length - 1];
       const maxBassStep = maxStep - span;
 
       for (let bassStep = minStep; bassStep <= maxBassStep; bassStep++) {
@@ -345,8 +393,8 @@ function getTriadCandidatePool(
           buildNoteFromStep(clefId, bassStep + rel, orderedVoices[i].accidental)
         );
 
-        // Ensure all 3 notes fit on the 88-key Roland FP-30X (A0=21..C8=108)
-        if (notes[0].midi < 21 || notes[2].midi > 108) continue;
+        // Ensure all chord notes fit on the 88-key Roland FP-30X (A0=21..C8=108)
+        if (notes[0].midi < 21 || notes[notes.length - 1].midi > 108) continue;
 
         const bassPitchName = orderedVoices[0].pitchName;
         const slashSymbol = invCfg.inversion > 0 ? `${def.shortSymbol}/${bassPitchName}` : def.shortSymbol;
@@ -358,12 +406,14 @@ function getTriadCandidatePool(
           invCfg.inversion > 0 ? `${def.chordName} (${invCfg.label})` : def.chordName;
 
         const card = {
-          type: 'triad',
+          type: 'chord',
           clef: clefId,
           notes,
           midiSet: new Set(notes.map((n) => n.midi)),
           rootName: def.rootName,
           quality: def.quality,
+          isSeventh: def.isSeventh,
+          badgeKind: def.badgeKind,
           inversion: invCfg.inversion,
           inversionLabel: invCfg.label,
           chordName: def.chordName,
@@ -372,19 +422,19 @@ function getTriadCandidatePool(
           displayName,
           notesDisplay: notes.map((n) => n.displayName).join(' · '),
           preferFlat: def.preferFlat,
-          cardKey: `triad:${clefId}:${def.chordName}:${invCfg.inversion}:${notes[0].midi}`
+          cardKey: `chord:${clefId}:${def.chordName}:${invCfg.inversion}:${notes[0].midi}`
         };
 
         if (def.hasAccidentals) {
-          accidentals.push(card);
+          bucket.accidentals.push(card);
         } else {
-          naturals.push(card);
+          bucket.naturals.push(card);
         }
       }
     }
   }
 
-  return { naturals, accidentals };
+  return pools;
 }
 
 /**
@@ -397,24 +447,34 @@ function pickRandomCard() {
   }
 
   let cardType = 'note';
-  if (state.practiceMode === 'triads') {
-    cardType = 'triad';
+  if (state.practiceMode === 'chords') {
+    cardType = 'chord';
   } else if (state.practiceMode === 'mixed') {
-    cardType = Math.random() < 0.5 ? 'triad' : 'note';
+    cardType = Math.random() < 0.5 ? 'chord' : 'note';
   }
 
   let pool;
-  if (cardType === 'triad') {
-    const { naturals, accidentals } = getTriadCandidatePool(
+  if (cardType === 'chord') {
+    const qualityPools = getChordCandidatePoolsByQuality(
       chosenClef,
       state.includeAccidentals,
       state.includeInversions,
       state.ledgerLines
     );
-    pool = naturals;
-    if (state.includeAccidentals && accidentals.length > 0) {
-      // ~70% chromatic triads, ~30% white-key triads when sharps & flats are enabled
-      pool = naturals.length === 0 || Math.random() < 0.7 ? accidentals : naturals;
+
+    // Balance evenly across Major, Minor, and Dominant 7th buckets
+    const availableQualities = ['major', 'minor', 'seventh'].filter((q) => {
+      const b = qualityPools[q];
+      return b.naturals.length > 0 || (state.includeAccidentals && b.accidentals.length > 0);
+    });
+    const chosenQuality =
+      availableQualities[Math.floor(Math.random() * availableQualities.length)];
+    const bucket = qualityPools[chosenQuality];
+
+    pool = bucket.naturals;
+    if (state.includeAccidentals && bucket.accidentals.length > 0) {
+      // Favor chromatic chords (~70%) when sharps & flats are enabled, or 100% if no natural bucket
+      pool = bucket.naturals.length === 0 || Math.random() < 0.7 ? bucket.accidentals : bucket.naturals;
     }
   } else {
     const { naturals, accidentals } = getSingleNoteCandidatePool(
@@ -461,6 +521,24 @@ function getActiveHeldNotes() {
 }
 
 /**
+ * Return the default waiting feedback prompt for the given card.
+ */
+function getWaitingPromptForCard(card) {
+  if (card.type === 'chord') {
+    const count = card.notes.length;
+    const label = card.isSeventh ? '7th chord' : 'triad chord';
+    return {
+      main: `Play the ${label} on your Roland FP-30X`,
+      detail: `Hold all ${count} keys simultaneously`
+    };
+  }
+  return {
+    main: 'Play the note on your Roland FP-30X',
+    detail: ''
+  };
+}
+
+/**
  * Advance to the next flashcard and render it on the SVG staff.
  */
 function nextFlashcard(clearHeldState = false) {
@@ -492,20 +570,37 @@ function nextFlashcard(clearHeldState = false) {
   const subtitleEl = document.getElementById('piano-subtitle');
   if (subtitleEl) {
     subtitleEl.textContent =
-      state.currentCard.type === 'triad'
-        ? 'Amber bar = active clef range • Tap 3 keys to build chord'
+      state.currentCard.type === 'chord'
+        ? `Amber bar = active clef range • Tap ${state.currentCard.notes.length} keys to build chord`
         : 'Amber bar = active clef range • Tap keys to test';
   }
 
-  if (state.currentCard.type === 'triad') {
-    setFeedbackBanner(
-      'waiting',
-      'Play the triad chord on your Roland FP-30X',
-      'Hold all 3 keys simultaneously'
-    );
-  } else {
-    setFeedbackBanner('waiting', 'Play the note on your Roland FP-30X', '');
+  const prompt = getWaitingPromptForCard(state.currentCard);
+  setFeedbackBanner('waiting', prompt.main, prompt.detail);
+}
+
+/**
+ * Compute horizontal x-positions for stacked whole notes.
+ * When two notes form an adjacent second (1 diatonic step apart, e.g., in 7th chord inversions),
+ * displace the upper note right by +25px so the oval noteheads kiss cleanly without overlapping.
+ */
+function computeNoteheadXPositions(notes, baseX) {
+  const sortedAsc = [...notes].sort((a, b) => a.stepOffset - b.stepOffset);
+  const positions = new Map();
+  let prevShifted = false;
+
+  for (let i = 0; i < sortedAsc.length; i++) {
+    const note = sortedAsc[i];
+    if (i > 0 && note.stepOffset - sortedAsc[i - 1].stepOffset === 1 && !prevShifted) {
+      positions.set(note, baseX + 25);
+      prevShifted = true;
+    } else {
+      positions.set(note, baseX);
+      prevShifted = false;
+    }
   }
+
+  return positions;
 }
 
 /**
@@ -516,11 +611,15 @@ function computeAccidentalPositions(notesWithAcc, baseX, stepToY) {
   const positions = new Map();
   if (notesWithAcc.length === 0) return positions;
 
-  // Standard music engraving order: highest note first, then lowest, then middle
+  // Standard music engraving order: highest note first, lowest second, then inner notes top-down
   const sortedDesc = [...notesWithAcc].sort((a, b) => b.stepOffset - a.stepOffset);
   let ordered = sortedDesc;
-  if (sortedDesc.length === 3) {
-    ordered = [sortedDesc[0], sortedDesc[2], sortedDesc[1]];
+  if (sortedDesc.length >= 3) {
+    ordered = [
+      sortedDesc[0],
+      sortedDesc[sortedDesc.length - 1],
+      ...sortedDesc.slice(1, -1)
+    ];
   }
 
   // Vertical bounding box relative to noteY for each accidental glyph
@@ -569,8 +668,8 @@ function renderFlashcard(revealCorrect = false) {
 
   const typeBadge = document.getElementById('card-type-badge');
   if (typeBadge) {
-    if (card.type === 'triad') {
-      typeBadge.textContent = 'Triad';
+    if (card.type === 'chord') {
+      typeBadge.textContent = card.badgeKind;
       typeBadge.classList.remove('is-hidden');
     } else {
       typeBadge.classList.add('is-hidden');
@@ -579,10 +678,10 @@ function renderFlashcard(revealCorrect = false) {
 
   // Staff geometry constants (viewBox: 0 0 520 310)
   const staffLeft = 36;
-  const staffRight = 484;
+  const staffRight = 492;
   const baseLineY = 195; // Line 1 (bottom staff line, stepOffset = 0)
   const stepSize = 10;   // 10px per diatonic step (20px between staff lines)
-  const noteX = 266;     // Horizontal center for the whole note(s)
+  const noteX = 246;     // Horizontal center for the main column of whole note(s)
 
   const stepToY = (step) => baseLineY - step * stepSize;
 
@@ -610,22 +709,23 @@ function renderFlashcard(revealCorrect = false) {
     parts.push(renderBassClefSVG(staffLeft + 22, baseLineY));
   }
 
+  // Compute notehead x-positions for the target card (handling adjacent seconds in 7th inversions)
+  const noteXPositions = computeNoteheadXPositions(card.notes, noteX);
+  const maxTargetNoteX = Math.max(...card.notes.map((n) => noteXPositions.get(n)));
+
   // 4. Optional ghost note(s) if the user pressed wrong key(s) within visible range (-9..17)
   if (state.wrongGhostNotes.length > 0 && !revealCorrect) {
     const visibleGhosts = state.wrongGhostNotes.filter(
       (g) => g.stepOffset >= -9 && g.stepOffset <= 17
     );
     if (visibleGhosts.length > 0) {
-      const ghostX = noteX + 92;
-      parts.push(
-        renderLedgerLinesForStepsSVG(
-          visibleGhosts.map((g) => g.stepOffset),
-          ghostX,
-          stepToY,
-          '#dc2626',
-          0.45
-        )
-      );
+      const ghostX = maxTargetNoteX + 94;
+      const ghostXPos = computeNoteheadXPositions(visibleGhosts, ghostX);
+      const ghostsWithX = visibleGhosts.map((g) => ({
+        stepOffset: g.stepOffset,
+        x: ghostXPos.get(g)
+      }));
+      parts.push(renderLedgerLinesForNotesSVG(ghostsWithX, stepToY, '#dc2626', 0.45));
 
       const ghostAccNotes = visibleGhosts.filter((g) => g.accidental);
       const ghostAccPos = computeAccidentalPositions(ghostAccNotes, ghostX - 28, stepToY);
@@ -636,7 +736,7 @@ function renderFlashcard(revealCorrect = false) {
             renderAccidentalSVG(ghost.accidental, ghostAccPos.get(ghost), ghostY, '#dc2626', 0.65)
           );
         }
-        parts.push(renderWholeNoteSVG(ghostX, ghostY, '#dc2626', 0.55));
+        parts.push(renderWholeNoteSVG(ghostXPos.get(ghost), ghostY, '#dc2626', 0.55));
       }
 
       const lowestGhostStep = Math.min(...visibleGhosts.map((g) => g.stepOffset));
@@ -651,26 +751,22 @@ function renderFlashcard(revealCorrect = false) {
     }
   }
 
-  // 5. Deduplicated ledger lines for the target note(s)
-  parts.push(
-    renderLedgerLinesForStepsSVG(
-      card.notes.map((n) => n.stepOffset),
-      noteX,
-      stepToY,
-      '#1e1d1a',
-      1
-    )
-  );
+  // 5. Deduplicated ledger lines for the target note(s), extending cleanly for displaced seconds
+  const targetNotesWithX = card.notes.map((n) => ({
+    stepOffset: n.stepOffset,
+    x: noteXPositions.get(n)
+  }));
+  parts.push(renderLedgerLinesForNotesSVG(targetNotesWithX, stepToY, '#1e1d1a', 1));
 
-  // Determine per-note match state (for live triad feedback as keys are held)
-  const activeHeld = card.type === 'triad' && !revealCorrect ? getActiveHeldNotes() : null;
+  // Determine per-note match state (for live chord feedback as keys are held)
+  const activeHeld = card.type === 'chord' && !revealCorrect ? getActiveHeldNotes() : null;
   const getNoteColor = (note) => {
     if (revealCorrect) return '#15803d';
     if (activeHeld && activeHeld.has(note.midi)) return '#15803d';
     return '#181715';
   };
 
-  // 6. Accidentals (♯ or ♭) with collision-free column staggering for chords
+  // 6. Accidentals (♯ or ♭) with collision-free column staggering to the left of the chord
   const notesWithAcc = card.notes.filter((n) => n.accidental);
   const accPositions = computeAccidentalPositions(notesWithAcc, noteX - 32, stepToY);
   for (const note of notesWithAcc) {
@@ -683,19 +779,21 @@ function renderFlashcard(revealCorrect = false) {
   // 7. Engraved Whole Note(s) (Semibreves)
   for (const note of card.notes) {
     const noteY = stepToY(note.stepOffset);
-    parts.push(renderWholeNoteSVG(noteX, noteY, getNoteColor(note), 1));
+    parts.push(renderWholeNoteSVG(noteXPositions.get(note), noteY, getNoteColor(note), 1));
   }
 
   // 8. Note / Chord name badge on reveal/success
   if (revealCorrect) {
-    if (card.type === 'triad') {
+    if (card.type === 'chord') {
       const avgStep = (card.notes[0].stepOffset + card.notes[card.notes.length - 1].stepOffset) / 2;
       const badgeY = Math.max(44, Math.min(266, stepToY(avgStep)));
       const titleText = card.badgeTitle;
       const subText = card.notesDisplay;
-      const estWidth = Math.max(titleText.length * 8.4 + 22, subText.length * 6.8 + 22, 126);
-      const badgeWidth = Math.min(176, Math.round(estWidth));
-      const badgeX = Math.min(noteX + 34, staffRight - badgeWidth - 10);
+      const subFontSize = card.isSeventh ? 10.0 : 10.8;
+      const subCharWidth = card.isSeventh ? 6.2 : 6.8;
+      const estWidth = Math.max(titleText.length * 8.4 + 22, subText.length * subCharWidth + 20, 126);
+      const badgeWidth = Math.min(188, Math.round(estWidth));
+      const badgeX = Math.min(maxTargetNoteX + 30, staffRight - badgeWidth - 10);
 
       parts.push(`
         <g transform="translate(${badgeX}, ${badgeY})">
@@ -705,7 +803,7 @@ function renderFlashcard(revealCorrect = false) {
             ${titleText}
           </text>
           <text x="${badgeWidth / 2}" y="14" text-anchor="middle" fill="#dcfce7"
-                font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="600">
+                font-family="JetBrains Mono, monospace" font-size="${subFontSize}" font-weight="600">
             ${subText}
           </text>
         </g>
@@ -728,31 +826,41 @@ function renderFlashcard(revealCorrect = false) {
 }
 
 /**
- * Draw deduplicated ledger lines for a set of stepOffsets (<= -2 below staff or >= 10 above staff).
+ * Draw deduplicated ledger lines for positioned notes ({ stepOffset, x }),
+ * extending each line horizontally whenever a displaced second-interval notehead needs it.
  */
-function renderLedgerLinesForStepsSVG(stepOffsets, centerX, stepToY, color = '#1e1d1a', opacity = 1) {
-  if (!stepOffsets || stepOffsets.length === 0) return '';
-  const ledgerSteps = new Set();
-  const minStep = Math.min(...stepOffsets);
-  const maxStep = Math.max(...stepOffsets);
+function renderLedgerLinesForNotesSVG(notesWithX, stepToY, color = '#1e1d1a', opacity = 1) {
+  if (!notesWithX || notesWithX.length === 0) return '';
+  const ledgerRanges = new Map(); // step -> { minX, maxX }
 
-  if (minStep <= -2) {
-    for (let s = -2; s >= minStep; s -= 2) {
-      ledgerSteps.add(s);
+  const registerStep = (step, x) => {
+    const existing = ledgerRanges.get(step);
+    if (!existing) {
+      ledgerRanges.set(step, { minX: x, maxX: x });
+    } else {
+      if (x < existing.minX) existing.minX = x;
+      if (x > existing.maxX) existing.maxX = x;
     }
-  }
-  if (maxStep >= 10) {
-    for (let s = 10; s <= maxStep; s += 2) {
-      ledgerSteps.add(s);
+  };
+
+  for (const { stepOffset, x } of notesWithX) {
+    if (stepOffset <= -2) {
+      for (let s = -2; s >= stepOffset; s -= 2) {
+        registerStep(s, x);
+      }
+    } else if (stepOffset >= 10) {
+      for (let s = 10; s <= stepOffset; s += 2) {
+        registerStep(s, x);
+      }
     }
   }
 
   const lines = [];
   const halfWidth = 24;
-  ledgerSteps.forEach((s) => {
+  ledgerRanges.forEach(({ minX, maxX }, s) => {
     const y = stepToY(s);
     lines.push(
-      `<line x1="${centerX - halfWidth}" y1="${y}" x2="${centerX + halfWidth}" y2="${y}" stroke="${color}" stroke-width="2.2" stroke-linecap="round" opacity="${opacity}" />`
+      `<line x1="${minX - halfWidth}" y1="${y}" x2="${maxX + halfWidth}" y2="${y}" stroke="${color}" stroke-width="2.2" stroke-linecap="round" opacity="${opacity}" />`
     );
   });
   return lines.join('\n');
@@ -864,7 +972,7 @@ function renderBassClefSVG(x, baseLineY) {
 }
 
 /**
- * Mark the current flashcard (single note or triad) as completed and advance.
+ * Mark the current flashcard (single note, triad, or 7th chord) as completed and advance.
  */
 function completeCurrentCard(sourceLabel) {
   const card = state.currentCard;
@@ -897,7 +1005,7 @@ function completeCurrentCard(sourceLabel) {
   cardContainer.classList.remove('state-error');
   cardContainer.classList.add('state-success');
 
-  if (card.type === 'triad') {
+  if (card.type === 'chord') {
     setFeedbackBanner(
       'success',
       `Correct! ${card.displayName}`,
@@ -911,7 +1019,7 @@ function completeCurrentCard(sourceLabel) {
     );
   }
 
-  const transitionDelayMs = card.type === 'triad' ? 700 : 550;
+  const transitionDelayMs = card.type === 'chord' ? 750 : 550;
   state.transitionTimer = setTimeout(() => {
     cardContainer.classList.remove('state-success');
     nextFlashcard();
@@ -919,11 +1027,11 @@ function completeCurrentCard(sourceLabel) {
 }
 
 /**
- * Refresh piano key highlights to reflect currently held notes for an active triad card.
+ * Refresh piano key highlights to reflect currently held notes for an active chord card.
  */
-function syncTriadPianoHighlights(flashWrongMidi = null) {
+function syncChordPianoHighlights(flashWrongMidi = null) {
   const card = state.currentCard;
-  if (!card || card.type !== 'triad') return;
+  if (!card || card.type !== 'chord') return;
 
   clearPianoKeyHighlights();
   const activeHeld = getActiveHeldNotes();
@@ -949,9 +1057,9 @@ function syncTriadPianoHighlights(flashWrongMidi = null) {
 }
 
 /**
- * Format currently held notes belonging to the triad using the triad's own spelling.
+ * Format currently held notes belonging to the chord using the chord's own spelling.
  */
-function formatHeldTriadNotes(card, correctHeldMidis) {
+function formatHeldChordNotes(card, correctHeldMidis) {
   return card.notes
     .filter((n) => correctHeldMidis.includes(n.midi))
     .map((n) => n.displayName)
@@ -1007,35 +1115,35 @@ function handleNotePressed(midiNote, sourceLabel = 'MIDI') {
     return;
   }
 
-  // --- Triad Chord Evaluation ---
+  // --- Chord Evaluation (Triads & 7th Chords) ---
   if (isOnScreen) {
     if (state.toggledScreenKeys.has(midiNote)) {
       // Toggle an already-selected on-screen chord key back off
       state.toggledScreenKeys.delete(midiNote);
-      evaluateActiveTriadProgress(sourceLabel);
+      evaluateActiveChordProgress(sourceLabel);
       return;
     }
 
     if (card.midiSet.has(midiNote)) {
       state.toggledScreenKeys.add(midiNote);
-      evaluateActiveTriadProgress(sourceLabel);
+      evaluateActiveChordProgress(sourceLabel);
       return;
     }
 
     // Wrong on-screen key: flash error without leaving it stuck toggled on
-    recordTriadWrongKey(midiNote, true);
+    recordChordWrongKey(midiNote, true);
     return;
   }
 
-  // Physical MIDI input on a triad card: clear any lingering on-screen toggles
+  // Physical MIDI input on a chord card: clear any lingering on-screen toggles
   if (state.toggledScreenKeys.size > 0) {
     state.toggledScreenKeys.clear();
   }
 
   if (card.midiSet.has(midiNote)) {
-    evaluateActiveTriadProgress(sourceLabel);
+    evaluateActiveChordProgress(sourceLabel);
   } else {
-    recordTriadWrongKey(midiNote, false);
+    recordChordWrongKey(midiNote, false);
   }
 }
 
@@ -1049,22 +1157,23 @@ function handleNoteReleased(midiNote) {
   const keyEl = state.keyElementsByMidi.get(midiNote);
   if (keyEl) keyEl.classList.remove('key-active');
 
-  if (!state.currentCard || state.isTransitioning || state.currentCard.type !== 'triad') {
+  if (!state.currentCard || state.isTransitioning || state.currentCard.type !== 'chord') {
     return;
   }
 
   const card = state.currentCard;
+  const count = card.notes.length;
   const activeHeld = getActiveHeldNotes();
   const wrongHeld = Array.from(activeHeld).filter((m) => !card.midiSet.has(m));
   const correctHeld = Array.from(activeHeld).filter((m) => card.midiSet.has(m));
 
-  // If the user brushed an extra wrong key and just lifted it while holding the exact 3 target keys
-  if (wrongHeld.length === 0 && correctHeld.length === card.notes.length) {
+  // If the user brushed an extra wrong key and just lifted it while holding all exact target keys
+  if (wrongHeld.length === 0 && correctHeld.length === count) {
     completeCurrentCard('Roland FP-30X');
     return;
   }
 
-  syncTriadPianoHighlights();
+  syncChordPianoHighlights();
   renderFlashcard(false);
 
   // Preserve wrong ghost note & error banner on release so staccato mistakes stay readable;
@@ -1073,31 +1182,29 @@ function handleNoteReleased(midiNote) {
     if (correctHeld.length > 0) {
       setFeedbackBanner(
         'waiting',
-        `Hold all 3 chord notes (${correctHeld.length}/3 held)`,
-        `Holding: ${formatHeldTriadNotes(card, correctHeld)}`
+        `Hold all ${count} chord notes (${correctHeld.length}/${count} held)`,
+        `Holding: ${formatHeldChordNotes(card, correctHeld)}`
       );
     } else {
-      setFeedbackBanner(
-        'waiting',
-        'Play the triad chord on your Roland FP-30X',
-        'Hold all 3 keys simultaneously'
-      );
+      const prompt = getWaitingPromptForCard(card);
+      setFeedbackBanner('waiting', prompt.main, prompt.detail);
     }
   }
 }
 
 /**
- * Evaluate currently active held keys against the target triad card.
+ * Evaluate currently active held keys against the target chord card.
  */
-function evaluateActiveTriadProgress(sourceLabel) {
+function evaluateActiveChordProgress(sourceLabel) {
   const card = state.currentCard;
-  if (!card || card.type !== 'triad' || state.isTransitioning) return;
+  if (!card || card.type !== 'chord' || state.isTransitioning) return;
 
+  const count = card.notes.length;
   const activeHeld = getActiveHeldNotes();
   const wrongHeld = Array.from(activeHeld).filter((m) => !card.midiSet.has(m));
   const correctHeld = Array.from(activeHeld).filter((m) => card.midiSet.has(m));
 
-  if (wrongHeld.length === 0 && correctHeld.length === card.notes.length) {
+  if (wrongHeld.length === 0 && correctHeld.length === count) {
     completeCurrentCard(sourceLabel);
     return;
   }
@@ -1108,34 +1215,31 @@ function evaluateActiveTriadProgress(sourceLabel) {
     const cardContainer = document.getElementById('flashcard-container');
     if (cardContainer) cardContainer.classList.remove('state-error');
 
-    syncTriadPianoHighlights();
+    syncChordPianoHighlights();
     renderFlashcard(false);
 
     if (correctHeld.length > 0) {
       setFeedbackBanner(
         'waiting',
-        `Hold all 3 chord notes (${correctHeld.length}/3 held)`,
-        `Holding: ${formatHeldTriadNotes(card, correctHeld)}`
+        `Hold all ${count} chord notes (${correctHeld.length}/${count} held)`,
+        `Holding: ${formatHeldChordNotes(card, correctHeld)}`
       );
     } else {
-      setFeedbackBanner(
-        'waiting',
-        'Play the triad chord on your Roland FP-30X',
-        'Hold all 3 keys simultaneously'
-      );
+      const prompt = getWaitingPromptForCard(card);
+      setFeedbackBanner('waiting', prompt.main, prompt.detail);
     }
   } else {
-    syncTriadPianoHighlights();
+    syncChordPianoHighlights();
     renderFlashcard(false);
   }
 }
 
 /**
- * Record a wrong key pressed during a triad card, debouncing simultaneous wrong-chord strikes.
+ * Record a wrong key pressed during a chord card, debouncing simultaneous wrong-chord strikes.
  */
-function recordTriadWrongKey(midiNote, isOnScreen) {
+function recordChordWrongKey(midiNote, isOnScreen) {
   const card = state.currentCard;
-  if (!card || card.type !== 'triad') return;
+  if (!card || card.type !== 'chord') return;
 
   const now = performance.now();
   if (now - state.lastWrongAttemptTime > 150) {
@@ -1161,13 +1265,13 @@ function recordTriadWrongKey(midiNote, isOnScreen) {
     midiToStaffPosition(m, card.clef, card.preferFlat)
   );
 
-  syncTriadPianoHighlights(isOnScreen ? midiNote : null);
+  syncChordPianoHighlights(isOnScreen ? midiNote : null);
   renderFlashcard(false);
   updateStatsUI();
 
   const lowTarget = card.notes[0].midi;
   const highTarget = card.notes[card.notes.length - 1].midi;
-  let hint = 'Hold all 3 exact chord keys';
+  let hint = `Hold all ${card.notes.length} exact chord keys`;
   if (wrongMidis.every((m) => m < lowTarget)) {
     hint = 'Try higher keys ↑';
   } else if (wrongMidis.every((m) => m > highTarget)) {
@@ -1836,7 +1940,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Practice mode segmented buttons ('notes', 'triads', 'mixed')
+  // Practice mode segmented buttons ('notes', 'chords', 'mixed')
   const inversionsLabel = document.getElementById('inversions-toggle-label');
   const syncInversionsVisibility = () => {
     if (!inversionsLabel) return;
@@ -1879,9 +1983,10 @@ document.addEventListener('DOMContentLoaded', () => {
     nextFlashcard();
   });
 
-  // Include Triad Inversions checkbox (1st & 2nd inversions)
+  // Include Chord Inversions checkbox (1st, 2nd & 3rd inversions; default ON)
   const inversionsCheckbox = document.getElementById('toggle-inversions');
   if (inversionsCheckbox) {
+    state.includeInversions = inversionsCheckbox.checked;
     inversionsCheckbox.addEventListener('change', (e) => {
       state.includeInversions = e.target.checked;
       nextFlashcard();
