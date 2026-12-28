@@ -138,9 +138,8 @@ const TRIAD_INVERSION_CONFIG = [
 ];
 
 const SEVENTH_INVERSION_CONFIG = [
-  { inversion: 0, label: '',        order: [0, 1, 2], relSteps: [0, 2, 6] }, // Root position (1-3-7)
-  { inversion: 1, label: '1st inv', order: [1, 2, 0], relSteps: [0, 4, 5] }, // 1st inversion (3-7-1)
-  { inversion: 3, label: '3rd inv', order: [2, 0, 1], relSteps: [0, 1, 3] }  // 3rd inversion (7-1-3)
+  { inversion: 1, label: '1st inv', order: [1, 2, 0], relSteps: [0, 4, 5] }, // 1st inversion (3-7-1), e.g. B-F-G
+  { inversion: 3, label: '3rd inv', order: [2, 0, 1], relSteps: [0, 1, 3] }  // 3rd inversion (7-1-3), e.g. F-G-B
 ];
 
 /**
