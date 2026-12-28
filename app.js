@@ -175,7 +175,7 @@ let wholeNoteMaskCounter = 0;
 
 // Application State
 const state = {
-  clefMode: 'both',           // 'treble' | 'bass' | 'both'
+  enabledClefs: new Set(['treble', 'bass']), // checklist of enabled clefs ('treble', 'bass')
   enabledModes: new Set(['major', 'minor', 'seventh']), // checklist of enabled card categories
   ledgerLines: 3,             // 0 | 1 | 2 | 3 | 4
   includeAccidentals: false,  // checkbox state for sharps & flats
@@ -556,10 +556,11 @@ function getChordCandidatePoolsByQuality(
  * Pick a new random flashcard evenly across all checked checklist items, avoiding immediate repeats.
  */
 function pickRandomCard() {
-  let chosenClef = state.clefMode;
-  if (chosenClef === 'both') {
-    chosenClef = Math.random() < 0.5 ? 'treble' : 'bass';
-  }
+  const activeClefs = Array.from(state.enabledClefs);
+  const chosenClef =
+    activeClefs.length > 0
+      ? activeClefs[Math.floor(Math.random() * activeClefs.length)]
+      : 'treble';
 
   const activeModes = Array.from(state.enabledModes);
   const chosenMode =
@@ -2031,19 +2032,47 @@ document.addEventListener('DOMContentLoaded', () => {
   buildPianoKeyboard();
   updateStatsUI();
 
-  // Clef mode segmented buttons ('treble', 'bass', 'both')
-  document.querySelectorAll('.segment-btn[data-clef]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.segment-btn[data-clef]').forEach((b) => {
-        b.classList.remove('active');
-        b.setAttribute('aria-pressed', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-pressed', 'true');
-      state.clefMode = btn.dataset.clef;
-      nextFlashcard();
+  // Clef checklist ('treble', 'bass')
+  const clefCheckboxes = Array.from(document.querySelectorAll('input[data-clef-item]'));
+  const syncClefChecklistUI = () => {
+    clefCheckboxes.forEach((cb) => {
+      const clef = cb.dataset.clefItem;
+      const checked = state.enabledClefs.has(clef);
+      cb.checked = checked;
+      const chip = cb.closest('.mode-chip');
+      if (chip) {
+        chip.classList.toggle('is-checked', checked);
+      }
     });
-  });
+  };
+
+  if (clefCheckboxes.length > 0) {
+    const initialClefs = clefCheckboxes
+      .filter((cb) => cb.checked)
+      .map((cb) => cb.dataset.clefItem);
+    if (initialClefs.length > 0) {
+      state.enabledClefs = new Set(initialClefs);
+    }
+    syncClefChecklistUI();
+
+    clefCheckboxes.forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const clef = cb.dataset.clefItem;
+        if (cb.checked) {
+          state.enabledClefs.add(clef);
+        } else {
+          // Keep at least one clef checked at all times
+          if (state.enabledClefs.size <= 1 && state.enabledClefs.has(clef)) {
+            cb.checked = true;
+            return;
+          }
+          state.enabledClefs.delete(clef);
+        }
+        syncClefChecklistUI();
+        nextFlashcard(true);
+      });
+    });
+  }
 
   // Practice checklist ('notes', 'major', 'minor', 'seventh', 'maj7', 'min7', 'dim', 'aug')
   const inversionsLabel = document.getElementById('inversions-toggle-label');

@@ -53,16 +53,15 @@
         <div class="settings-group">
           <div class="control-block control-block-clef">
             <span class="control-label">Clef</span>
-            <div class="segmented-control" role="group" aria-label="Clef Selection">
-              <button id="clef-btn-treble" type="button" class="segment-btn" data-clef="treble" aria-pressed="false">
-                Treble
-              </button>
-              <button id="clef-btn-bass" type="button" class="segment-btn" data-clef="bass" aria-pressed="false">
-                Bass
-              </button>
-              <button id="clef-btn-both" type="button" class="segment-btn active" data-clef="both" aria-pressed="true">
-                Both
-              </button>
+            <div id="clef-checklist" class="clef-checklist" role="group" aria-label="Clef Selection">
+              <label class="mode-chip is-checked" for="clef-chk-treble" title="Treble Clef (G)">
+                <input id="clef-chk-treble" type="checkbox" data-clef-item="treble" checked />
+                <span>Treble</span>
+              </label>
+              <label class="mode-chip is-checked" for="clef-chk-bass" title="Bass Clef (F)">
+                <input id="clef-chk-bass" type="checkbox" data-clef-item="bass" checked />
+                <span>Bass</span>
+              </label>
             </div>
           </div>
 

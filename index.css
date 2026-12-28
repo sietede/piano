@@ -332,6 +332,7 @@ html, body {
   cursor: pointer;
 }
 
+.clef-checklist,
 .mode-checklist {
   display: flex;
   flex-wrap: wrap;
@@ -881,15 +882,11 @@ html, body {
     justify-content: space-between;
   }
 
-  .control-block-clef .segmented-control {
+  .clef-checklist {
     flex: 1;
-    display: flex;
-  }
-
-  .control-block-clef .segment-btn {
-    flex: 1;
-    text-align: center;
-    padding: 6px 8px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
   }
 
   .control-block-mode {
@@ -1054,6 +1051,13 @@ html, body {
   .control-block-clef .control-label {
     min-width: 36px;
     font-size: 0.68rem;
+  }
+
+  .clef-checklist {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
   }
 
   .control-block-mode {
