@@ -332,6 +332,51 @@ html, body {
   cursor: pointer;
 }
 
+.mode-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.mode-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-page);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mode-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.mode-chip.is-checked {
+  background: var(--bg-surface);
+  border-color: var(--bg-console);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(24, 23, 21, 0.08);
+}
+
+.mode-chip input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--bg-console);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .ledger-select {
   background: var(--bg-page);
   color: var(--text-primary);
@@ -831,23 +876,41 @@ html, body {
     gap: 8px;
   }
 
-  .control-block-clef,
-  .control-block-mode {
+  .control-block-clef {
     width: 100%;
     justify-content: space-between;
   }
 
-  .control-block-clef .segmented-control,
-  .control-block-mode .segmented-control {
+  .control-block-clef .segmented-control {
     flex: 1;
     display: flex;
   }
 
-  .control-block-clef .segment-btn,
-  .control-block-mode .segment-btn {
+  .control-block-clef .segment-btn {
     flex: 1;
     text-align: center;
     padding: 6px 8px;
+  }
+
+  .control-block-mode {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .mode-checklist {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    width: 100%;
+  }
+
+  .mode-chip {
+    justify-content: center;
+    padding: 5px 4px;
+    gap: 4px;
+    font-size: 0.74rem;
   }
 
   .control-row-secondary {
@@ -963,7 +1026,7 @@ html, body {
 
   .workspace-layout {
     display: grid;
-    grid-template-columns: 265px 1fr;
+    grid-template-columns: 274px 1fr;
     align-items: start;
     gap: 10px;
   }
@@ -981,18 +1044,46 @@ html, body {
     gap: 5px;
   }
 
-  .control-block-clef,
-  .control-block-mode {
+  .control-block-clef {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
   }
 
-  .control-block-clef .control-label,
-  .control-block-mode .control-label {
+  .control-block-clef .control-label {
     min-width: 36px;
     font-size: 0.68rem;
+  }
+
+  .control-block-mode {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+
+  .control-block-mode .control-label {
+    font-size: 0.66rem;
+  }
+
+  .mode-checklist {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    width: 100%;
+  }
+
+  .mode-chip {
+    justify-content: center;
+    padding: 3px 3px;
+    gap: 3px;
+    font-size: 0.69rem;
+    border-radius: 6px;
+  }
+
+  .mode-chip input[type="checkbox"] {
+    width: 11px;
+    height: 11px;
   }
 
   .segmented-control {

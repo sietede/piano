@@ -12,11 +12,12 @@ const SHARP_CAPABLE_INDICES = new Set([0, 1, 3, 4, 5]); // C#, D#, F#, G#, A#
 const FLAT_CAPABLE_INDICES = new Set([1, 2, 4, 5, 6]);  // Db, Eb, Gb, Ab, Bb
 
 /**
- * Canonical Major, Minor, and Dominant 7th chord roots (all 12 keys, standard sheet-music spellings).
- * Enharmonic triad keys (F#/Gb Major and D#/Eb Minor) include both common spellings.
+ * Canonical Major, Minor, Dominant 7th, Major 7th, Minor 7th, Diminished, and Augmented chord roots
+ * (standard sheet-music spellings with zero double accidentals).
+ * Enharmonic keys include common spellings where both avoid double/white-key accidentals.
  */
 const CHORD_ROOT_SPECS = [
-  // Major triads
+  // Major triads (1-3-5)
   { letterIndex: 0, accidental: '',  quality: 'major' }, // C Major  (white keys)
   { letterIndex: 1, accidental: '♭', quality: 'major' }, // Db Major
   { letterIndex: 1, accidental: '',  quality: 'major' }, // D Major
@@ -30,7 +31,8 @@ const CHORD_ROOT_SPECS = [
   { letterIndex: 5, accidental: '',  quality: 'major' }, // A Major
   { letterIndex: 6, accidental: '♭', quality: 'major' }, // Bb Major
   { letterIndex: 6, accidental: '',  quality: 'major' }, // B Major
-  // Minor triads
+
+  // Minor triads (1-b3-5)
   { letterIndex: 0, accidental: '',  quality: 'minor' }, // C Minor
   { letterIndex: 0, accidental: '♯', quality: 'minor' }, // C# Minor
   { letterIndex: 1, accidental: '',  quality: 'minor' }, // D Minor  (white keys)
@@ -44,6 +46,7 @@ const CHORD_ROOT_SPECS = [
   { letterIndex: 5, accidental: '',  quality: 'minor' }, // A Minor  (white keys)
   { letterIndex: 6, accidental: '♭', quality: 'minor' }, // Bb Minor
   { letterIndex: 6, accidental: '',  quality: 'minor' }, // B Minor
+
   // Dominant 7th chords (1-3-5-b7)
   { letterIndex: 0, accidental: '',  quality: 'seventh' }, // C7
   { letterIndex: 1, accidental: '♭', quality: 'seventh' }, // Db7
@@ -56,8 +59,76 @@ const CHORD_ROOT_SPECS = [
   { letterIndex: 5, accidental: '♭', quality: 'seventh' }, // Ab7
   { letterIndex: 5, accidental: '',  quality: 'seventh' }, // A7
   { letterIndex: 6, accidental: '♭', quality: 'seventh' }, // Bb7
-  { letterIndex: 6, accidental: '',  quality: 'seventh' }  // B7
+  { letterIndex: 6, accidental: '',  quality: 'seventh' }, // B7
+
+  // Major 7th chords (1-3-5-7)
+  { letterIndex: 0, accidental: '',  quality: 'maj7' }, // Cmaj7 (white keys)
+  { letterIndex: 1, accidental: '♭', quality: 'maj7' }, // Dbmaj7
+  { letterIndex: 1, accidental: '',  quality: 'maj7' }, // Dmaj7
+  { letterIndex: 2, accidental: '♭', quality: 'maj7' }, // Ebmaj7
+  { letterIndex: 2, accidental: '',  quality: 'maj7' }, // Emaj7
+  { letterIndex: 3, accidental: '',  quality: 'maj7' }, // Fmaj7 (white keys)
+  { letterIndex: 4, accidental: '♭', quality: 'maj7' }, // Gbmaj7
+  { letterIndex: 4, accidental: '',  quality: 'maj7' }, // Gmaj7
+  { letterIndex: 5, accidental: '♭', quality: 'maj7' }, // Abmaj7
+  { letterIndex: 5, accidental: '',  quality: 'maj7' }, // Amaj7
+  { letterIndex: 6, accidental: '♭', quality: 'maj7' }, // Bbmaj7
+  { letterIndex: 6, accidental: '',  quality: 'maj7' }, // Bmaj7
+
+  // Minor 7th chords (1-b3-5-b7)
+  { letterIndex: 0, accidental: '',  quality: 'min7' }, // Cm7
+  { letterIndex: 0, accidental: '♯', quality: 'min7' }, // C#m7
+  { letterIndex: 1, accidental: '',  quality: 'min7' }, // Dm7   (white keys)
+  { letterIndex: 1, accidental: '♯', quality: 'min7' }, // D#m7
+  { letterIndex: 2, accidental: '♭', quality: 'min7' }, // Ebm7
+  { letterIndex: 2, accidental: '',  quality: 'min7' }, // Em7   (white keys)
+  { letterIndex: 3, accidental: '',  quality: 'min7' }, // Fm7
+  { letterIndex: 3, accidental: '♯', quality: 'min7' }, // F#m7
+  { letterIndex: 4, accidental: '',  quality: 'min7' }, // Gm7
+  { letterIndex: 4, accidental: '♯', quality: 'min7' }, // G#m7
+  { letterIndex: 5, accidental: '',  quality: 'min7' }, // Am7   (white keys)
+  { letterIndex: 6, accidental: '♭', quality: 'min7' }, // Bbm7
+  { letterIndex: 6, accidental: '',  quality: 'min7' }, // Bm7
+
+  // Diminished triads (1-b3-b5)
+  { letterIndex: 0, accidental: '',  quality: 'dim' }, // Cdim
+  { letterIndex: 0, accidental: '♯', quality: 'dim' }, // C#dim
+  { letterIndex: 1, accidental: '',  quality: 'dim' }, // Ddim
+  { letterIndex: 1, accidental: '♯', quality: 'dim' }, // D#dim
+  { letterIndex: 2, accidental: '',  quality: 'dim' }, // Edim
+  { letterIndex: 3, accidental: '',  quality: 'dim' }, // Fdim
+  { letterIndex: 3, accidental: '♯', quality: 'dim' }, // F#dim
+  { letterIndex: 4, accidental: '',  quality: 'dim' }, // Gdim
+  { letterIndex: 4, accidental: '♯', quality: 'dim' }, // G#dim
+  { letterIndex: 5, accidental: '',  quality: 'dim' }, // Adim
+  { letterIndex: 5, accidental: '♯', quality: 'dim' }, // A#dim
+  { letterIndex: 6, accidental: '',  quality: 'dim' }, // Bdim  (white keys)
+
+  // Augmented triads (1-3-#5) — no all-white-key aug exists, so C/F/G serve as minimal 1-accidental fallback
+  { letterIndex: 0, accidental: '',  quality: 'aug', whiteKeyFallback: true }, // Caug  (C-E-G#)
+  { letterIndex: 1, accidental: '♭', quality: 'aug' },                         // Dbaug (Db-F-A)
+  { letterIndex: 1, accidental: '',  quality: 'aug' },                         // Daug  (D-F#-A#)
+  { letterIndex: 2, accidental: '♭', quality: 'aug' },                         // Ebaug (Eb-G-B)
+  { letterIndex: 2, accidental: '',  quality: 'aug' },                         // Eaug  (E-G#-B#)
+  { letterIndex: 3, accidental: '',  quality: 'aug', whiteKeyFallback: true }, // Faug  (F-A-C#)
+  { letterIndex: 4, accidental: '♭', quality: 'aug' },                         // Gbaug (Gb-Bb-D)
+  { letterIndex: 4, accidental: '',  quality: 'aug', whiteKeyFallback: true }, // Gaug  (G-B-D#)
+  { letterIndex: 5, accidental: '♭', quality: 'aug' },                         // Abaug (Ab-C-E)
+  { letterIndex: 5, accidental: '',  quality: 'aug' },                         // Aaug  (A-C#-E#)
+  { letterIndex: 6, accidental: '♭', quality: 'aug' }                          // Bbaug (Bb-D-F#)
 ];
+
+const CHORD_QUALITY_META = {
+  major:   { intervals: [0, 4, 7],     diatonic: [0, 2, 4],    isSeventh: false, badgeKind: 'Triad' },
+  minor:   { intervals: [0, 3, 7],     diatonic: [0, 2, 4],    isSeventh: false, badgeKind: 'Triad' },
+  dim:     { intervals: [0, 3, 6],     diatonic: [0, 2, 4],    isSeventh: false, badgeKind: 'Triad' },
+  aug:     { intervals: [0, 4, 8],     diatonic: [0, 2, 4],    isSeventh: false, badgeKind: 'Triad' },
+  seventh: { intervals: [0, 4, 7, 10], diatonic: [0, 2, 4, 6], isSeventh: true,  badgeKind: '7th'   },
+  maj7:    { intervals: [0, 4, 7, 11], diatonic: [0, 2, 4, 6], isSeventh: true,  badgeKind: '7th'   },
+  min7:    { intervals: [0, 3, 7, 10], diatonic: [0, 2, 4, 6], isSeventh: true,  badgeKind: '7th'   }
+};
+
+const CHORD_MODE_KEYS = ['major', 'minor', 'seventh', 'maj7', 'min7', 'dim', 'aug'];
 
 const TRIAD_INVERSION_CONFIG = [
   { inversion: 0, label: '',        order: [0, 1, 2], relSteps: [0, 2, 4] }, // Root position
@@ -105,7 +176,7 @@ let wholeNoteMaskCounter = 0;
 // Application State
 const state = {
   clefMode: 'both',           // 'treble' | 'bass' | 'both'
-  practiceMode: 'chords',     // 'notes' | 'chords' | 'mixed'
+  enabledModes: new Set(['major', 'minor', 'seventh']), // checklist of enabled card categories
   ledgerLines: 3,             // 0 | 1 | 2 | 3 | 4
   includeAccidentals: false,  // checkbox state for sharps & flats
   includeInversions: true,    // checkbox state for chord inversions (default ON)
@@ -191,24 +262,17 @@ function buildNoteFromStep(clefId, stepOffset, accidental = '') {
 }
 
 /**
- * Build the diatonically spelled pitch-class voices for a Major, Minor, or Dominant 7th chord.
+ * Build the diatonically spelled pitch-class voices for any supported chord quality.
  */
 function buildChordVoices(spec) {
-  const isSeventh = spec.quality === 'seventh';
-  const intervals =
-    spec.quality === 'major'
-      ? [0, 4, 7]
-      : spec.quality === 'minor'
-        ? [0, 3, 7]
-        : [0, 4, 7, 10];
-  const diatonicOffsets = isSeventh ? [0, 2, 4, 6] : [0, 2, 4];
+  const meta = CHORD_QUALITY_META[spec.quality];
   const rootSemitone =
     (NATURAL_SEMITONES[spec.letterIndex] + accidentalToSemitone(spec.accidental) + 12) % 12;
 
-  const voices = diatonicOffsets.map((dOff, idx) => {
+  const voices = meta.diatonic.map((dOff, idx) => {
     const letterIndex = (spec.letterIndex + dOff) % 7;
     const naturalSemi = NATURAL_SEMITONES[letterIndex];
-    const targetSemi = (rootSemitone + intervals[idx]) % 12;
+    const targetSemi = (rootSemitone + meta.intervals[idx]) % 12;
     const diff = ((targetSemi - naturalSemi) + 18) % 12 - 6;
     const accidental = semitoneDiffToAccidental(diff);
     return {
@@ -225,31 +289,51 @@ function buildChordVoices(spec) {
 
   let chordName;
   let shortSymbol;
-  let badgeKind;
-  if (spec.quality === 'major') {
-    chordName = `${rootName} Major`;
-    shortSymbol = rootName;
-    badgeKind = 'Triad';
-  } else if (spec.quality === 'minor') {
-    chordName = `${rootName} Minor`;
-    shortSymbol = `${rootName}m`;
-    badgeKind = 'Triad';
-  } else {
-    chordName = `${rootName}7`;
-    shortSymbol = `${rootName}7`;
-    badgeKind = '7th';
+  switch (spec.quality) {
+    case 'major':
+      chordName = `${rootName} Major`;
+      shortSymbol = rootName;
+      break;
+    case 'minor':
+      chordName = `${rootName} Minor`;
+      shortSymbol = `${rootName}m`;
+      break;
+    case 'dim':
+      chordName = `${rootName} Dim`;
+      shortSymbol = `${rootName}°`;
+      break;
+    case 'aug':
+      chordName = `${rootName} Aug`;
+      shortSymbol = `${rootName}+`;
+      break;
+    case 'seventh':
+      chordName = `${rootName}7`;
+      shortSymbol = `${rootName}7`;
+      break;
+    case 'maj7':
+      chordName = `${rootName}maj7`;
+      shortSymbol = `${rootName}maj7`;
+      break;
+    case 'min7':
+      chordName = `${rootName}m7`;
+      shortSymbol = `${rootName}m7`;
+      break;
+    default:
+      chordName = rootName;
+      shortSymbol = rootName;
   }
 
   return {
     voices,
     hasAccidentals,
+    whiteKeyFallback: Boolean(spec.whiteKeyFallback),
     preferFlat,
     rootName,
     quality: spec.quality,
-    isSeventh,
+    isSeventh: meta.isSeventh,
     chordName,
     shortSymbol,
-    badgeKind
+    badgeKind: meta.badgeKind
   };
 }
 
@@ -354,8 +438,100 @@ function getSingleNoteCandidatePool(clefId, includeAccidentals, ledgerLines = st
 }
 
 /**
- * Generate candidate chord flashcards grouped by quality ('major', 'minor', 'seventh')
- * for a clef, ledger count, accidental setting, and inversion setting.
+ * Generate candidate chord flashcards for a specific quality ('major', 'minor', 'seventh', 'maj7', 'min7', 'dim', 'aug').
+ * If strict staff bounds yield zero voicings (e.g. Bass clef, 0 ledger lines, root-position Maj7 only),
+ * automatically expands stepMargin by 1 step (into the adjacent staff space) so no valid selection is ever empty.
+ */
+function getChordCandidatePoolForQuality(
+  clefId,
+  quality,
+  includeAccidentals,
+  includeInversions,
+  ledgerLines = state.ledgerLines
+) {
+  const buildWithMargin = (stepMargin) => {
+    const bounds = getClefStepBounds(clefId, ledgerLines);
+    const minStep = bounds.minStep - stepMargin;
+    const maxStep = bounds.maxStep + stepMargin;
+    const baseDiatonic = CLEF_CONFIG[clefId].baseDiatonic;
+
+    const naturals = [];
+    const accidentals = [];
+
+    for (const def of CHORD_DEFINITIONS) {
+      if (def.quality !== quality) continue;
+      if (!includeAccidentals && def.hasAccidentals && !def.whiteKeyFallback) continue;
+
+      const invTable = def.isSeventh ? SEVENTH_INVERSION_CONFIG : TRIAD_INVERSION_CONFIG;
+      const allowedInversions = includeInversions ? invTable : [invTable[0]];
+
+      for (const invCfg of allowedInversions) {
+        const orderedVoices = invCfg.order.map((idx) => def.voices[idx]);
+        const span = invCfg.relSteps[invCfg.relSteps.length - 1];
+        const maxBassStep = maxStep - span;
+
+        for (let bassStep = minStep; bassStep <= maxBassStep; bassStep++) {
+          const bassDiatonic = baseDiatonic + bassStep;
+          const bassLetterIdx = ((bassDiatonic % 7) + 7) % 7;
+          if (bassLetterIdx !== orderedVoices[0].letterIndex) continue;
+
+          const notes = invCfg.relSteps.map((rel, i) =>
+            buildNoteFromStep(clefId, bassStep + rel, orderedVoices[i].accidental)
+          );
+
+          // Ensure all chord notes fit on the 88-key Roland FP-30X (A0=21..C8=108)
+          if (notes[0].midi < 21 || notes[notes.length - 1].midi > 108) continue;
+
+          const bassPitchName = orderedVoices[0].pitchName;
+          const slashSymbol = invCfg.inversion > 0 ? `${def.shortSymbol}/${bassPitchName}` : def.shortSymbol;
+          const displayName =
+            invCfg.inversion > 0
+              ? `${def.chordName} (${invCfg.label} • ${slashSymbol})`
+              : def.chordName;
+          const badgeTitle =
+            invCfg.inversion > 0 ? `${def.chordName} (${invCfg.label})` : def.chordName;
+
+          const card = {
+            type: 'chord',
+            clef: clefId,
+            notes,
+            midiSet: new Set(notes.map((n) => n.midi)),
+            rootName: def.rootName,
+            quality: def.quality,
+            isSeventh: def.isSeventh,
+            badgeKind: def.badgeKind,
+            inversion: invCfg.inversion,
+            inversionLabel: invCfg.label,
+            chordName: def.chordName,
+            slashSymbol,
+            badgeTitle,
+            displayName,
+            notesDisplay: notes.map((n) => n.displayName).join(' · '),
+            preferFlat: def.preferFlat,
+            cardKey: `chord:${clefId}:${def.chordName}:${invCfg.inversion}:${notes[0].midi}`
+          };
+
+          if (def.hasAccidentals && includeAccidentals) {
+            accidentals.push(card);
+          } else {
+            naturals.push(card);
+          }
+        }
+      }
+    }
+
+    return { naturals, accidentals };
+  };
+
+  let result = buildWithMargin(0);
+  if (result.naturals.length === 0 && result.accidentals.length === 0) {
+    result = buildWithMargin(1);
+  }
+  return result;
+}
+
+/**
+ * Generate candidate chord pools grouped across all 7 supported chord qualities.
  */
 function getChordCandidatePoolsByQuality(
   clefId,
@@ -363,82 +539,21 @@ function getChordCandidatePoolsByQuality(
   includeInversions,
   ledgerLines = state.ledgerLines
 ) {
-  const { minStep, maxStep } = getClefStepBounds(clefId, ledgerLines);
-  const baseDiatonic = CLEF_CONFIG[clefId].baseDiatonic;
-
-  const pools = {
-    major: { naturals: [], accidentals: [] },
-    minor: { naturals: [], accidentals: [] },
-    seventh: { naturals: [], accidentals: [] }
-  };
-
-  for (const def of CHORD_DEFINITIONS) {
-    if (!includeAccidentals && def.hasAccidentals) continue;
-
-    const invTable = def.isSeventh ? SEVENTH_INVERSION_CONFIG : TRIAD_INVERSION_CONFIG;
-    const allowedInversions = includeInversions ? invTable : [invTable[0]];
-    const bucket = pools[def.quality];
-
-    for (const invCfg of allowedInversions) {
-      const orderedVoices = invCfg.order.map((idx) => def.voices[idx]);
-      const span = invCfg.relSteps[invCfg.relSteps.length - 1];
-      const maxBassStep = maxStep - span;
-
-      for (let bassStep = minStep; bassStep <= maxBassStep; bassStep++) {
-        const bassDiatonic = baseDiatonic + bassStep;
-        const bassLetterIdx = ((bassDiatonic % 7) + 7) % 7;
-        if (bassLetterIdx !== orderedVoices[0].letterIndex) continue;
-
-        const notes = invCfg.relSteps.map((rel, i) =>
-          buildNoteFromStep(clefId, bassStep + rel, orderedVoices[i].accidental)
-        );
-
-        // Ensure all chord notes fit on the 88-key Roland FP-30X (A0=21..C8=108)
-        if (notes[0].midi < 21 || notes[notes.length - 1].midi > 108) continue;
-
-        const bassPitchName = orderedVoices[0].pitchName;
-        const slashSymbol = invCfg.inversion > 0 ? `${def.shortSymbol}/${bassPitchName}` : def.shortSymbol;
-        const displayName =
-          invCfg.inversion > 0
-            ? `${def.chordName} (${invCfg.label} • ${slashSymbol})`
-            : def.chordName;
-        const badgeTitle =
-          invCfg.inversion > 0 ? `${def.chordName} (${invCfg.label})` : def.chordName;
-
-        const card = {
-          type: 'chord',
-          clef: clefId,
-          notes,
-          midiSet: new Set(notes.map((n) => n.midi)),
-          rootName: def.rootName,
-          quality: def.quality,
-          isSeventh: def.isSeventh,
-          badgeKind: def.badgeKind,
-          inversion: invCfg.inversion,
-          inversionLabel: invCfg.label,
-          chordName: def.chordName,
-          slashSymbol,
-          badgeTitle,
-          displayName,
-          notesDisplay: notes.map((n) => n.displayName).join(' · '),
-          preferFlat: def.preferFlat,
-          cardKey: `chord:${clefId}:${def.chordName}:${invCfg.inversion}:${notes[0].midi}`
-        };
-
-        if (def.hasAccidentals) {
-          bucket.accidentals.push(card);
-        } else {
-          bucket.naturals.push(card);
-        }
-      }
-    }
+  const pools = {};
+  for (const quality of CHORD_MODE_KEYS) {
+    pools[quality] = getChordCandidatePoolForQuality(
+      clefId,
+      quality,
+      includeAccidentals,
+      includeInversions,
+      ledgerLines
+    );
   }
-
   return pools;
 }
 
 /**
- * Pick a new random flashcard based on current settings, avoiding immediate repeats.
+ * Pick a new random flashcard evenly across all checked checklist items, avoiding immediate repeats.
  */
 function pickRandomCard() {
   let chosenClef = state.clefMode;
@@ -446,37 +561,14 @@ function pickRandomCard() {
     chosenClef = Math.random() < 0.5 ? 'treble' : 'bass';
   }
 
-  let cardType = 'note';
-  if (state.practiceMode === 'chords') {
-    cardType = 'chord';
-  } else if (state.practiceMode === 'mixed') {
-    cardType = Math.random() < 0.5 ? 'chord' : 'note';
-  }
+  const activeModes = Array.from(state.enabledModes);
+  const chosenMode =
+    activeModes.length > 0
+      ? activeModes[Math.floor(Math.random() * activeModes.length)]
+      : 'major';
 
   let pool;
-  if (cardType === 'chord') {
-    const qualityPools = getChordCandidatePoolsByQuality(
-      chosenClef,
-      state.includeAccidentals,
-      state.includeInversions,
-      state.ledgerLines
-    );
-
-    // Balance evenly across Major, Minor, and Dominant 7th buckets
-    const availableQualities = ['major', 'minor', 'seventh'].filter((q) => {
-      const b = qualityPools[q];
-      return b.naturals.length > 0 || (state.includeAccidentals && b.accidentals.length > 0);
-    });
-    const chosenQuality =
-      availableQualities[Math.floor(Math.random() * availableQualities.length)];
-    const bucket = qualityPools[chosenQuality];
-
-    pool = bucket.naturals;
-    if (state.includeAccidentals && bucket.accidentals.length > 0) {
-      // Favor chromatic chords (~70%) when sharps & flats are enabled, or 100% if no natural bucket
-      pool = bucket.naturals.length === 0 || Math.random() < 0.7 ? bucket.accidentals : bucket.naturals;
-    }
-  } else {
+  if (chosenMode === 'notes') {
     const { naturals, accidentals } = getSingleNoteCandidatePool(
       chosenClef,
       state.includeAccidentals,
@@ -486,6 +578,19 @@ function pickRandomCard() {
     // When sharps & flats are enabled, give ~45% chance of a sharp/flat note and ~55% natural
     if (state.includeAccidentals && accidentals.length > 0) {
       pool = Math.random() < 0.45 ? accidentals : naturals;
+    }
+  } else {
+    const bucket = getChordCandidatePoolForQuality(
+      chosenClef,
+      chosenMode,
+      state.includeAccidentals,
+      state.includeInversions,
+      state.ledgerLines
+    );
+    pool = bucket.naturals;
+    if (state.includeAccidentals && bucket.accidentals.length > 0) {
+      // Favor chromatic chords (~70%) when sharps & flats are enabled, or 100% if no all-natural bucket
+      pool = bucket.naturals.length === 0 || Math.random() < 0.7 ? bucket.accidentals : bucket.naturals;
     }
   }
 
@@ -1940,31 +2045,62 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Practice mode segmented buttons ('notes', 'chords', 'mixed')
+  // Practice checklist ('notes', 'major', 'minor', 'seventh', 'maj7', 'min7', 'dim', 'aug')
   const inversionsLabel = document.getElementById('inversions-toggle-label');
+  const modeCheckboxes = Array.from(document.querySelectorAll('input[data-mode-item]'));
+
   const syncInversionsVisibility = () => {
     if (!inversionsLabel) return;
-    if (state.practiceMode === 'notes') {
-      inversionsLabel.classList.add('is-hidden');
-    } else {
+    const hasAnyChordMode = CHORD_MODE_KEYS.some((k) => state.enabledModes.has(k));
+    if (hasAnyChordMode) {
       inversionsLabel.classList.remove('is-hidden');
+    } else {
+      inversionsLabel.classList.add('is-hidden');
     }
   };
-  syncInversionsVisibility();
 
-  document.querySelectorAll('.segment-btn[data-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.segment-btn[data-mode]').forEach((b) => {
-        b.classList.remove('active');
-        b.setAttribute('aria-pressed', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-pressed', 'true');
-      state.practiceMode = btn.dataset.mode;
-      syncInversionsVisibility();
-      nextFlashcard(true);
+  const syncModeChecklistUI = () => {
+    modeCheckboxes.forEach((cb) => {
+      const item = cb.dataset.modeItem;
+      const checked = state.enabledModes.has(item);
+      cb.checked = checked;
+      const chip = cb.closest('.mode-chip');
+      if (chip) {
+        chip.classList.toggle('is-checked', checked);
+      }
     });
-  });
+    syncInversionsVisibility();
+  };
+
+  if (modeCheckboxes.length > 0) {
+    const initialChecked = modeCheckboxes
+      .filter((cb) => cb.checked)
+      .map((cb) => cb.dataset.modeItem);
+    if (initialChecked.length > 0) {
+      state.enabledModes = new Set(initialChecked);
+    }
+    syncModeChecklistUI();
+
+    modeCheckboxes.forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const item = cb.dataset.modeItem;
+        if (cb.checked) {
+          state.enabledModes.add(item);
+        } else {
+          // Keep at least one practice item checked at all times
+          if (state.enabledModes.size <= 1 && state.enabledModes.has(item)) {
+            cb.checked = true;
+            return;
+          }
+          state.enabledModes.delete(item);
+        }
+        syncModeChecklistUI();
+        nextFlashcard(true);
+      });
+    });
+  } else {
+    syncInversionsVisibility();
+  }
 
   // Ledger lines dropdown ('0' .. '4')
   const ledgerSelect = document.getElementById('select-ledger-lines');

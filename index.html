@@ -67,17 +67,40 @@
           </div>
 
           <div class="control-block control-block-mode">
-            <span class="control-label">Mode</span>
-            <div class="segmented-control" role="group" aria-label="Practice Mode Selection">
-              <button id="mode-btn-notes" type="button" class="segment-btn" data-mode="notes" aria-pressed="false">
-                Notes
-              </button>
-              <button id="mode-btn-chords" type="button" class="segment-btn active" data-mode="chords" aria-pressed="true" title="Major, Minor &amp; 7th chords">
-                Chords
-              </button>
-              <button id="mode-btn-mixed" type="button" class="segment-btn" data-mode="mixed" aria-pressed="false">
-                Mixed
-              </button>
+            <span class="control-label">Include</span>
+            <div id="mode-checklist" class="mode-checklist" role="group" aria-label="Items to Practice">
+              <label class="mode-chip" for="mode-chk-notes" title="Single whole notes">
+                <input id="mode-chk-notes" type="checkbox" data-mode-item="notes" />
+                <span>Notes</span>
+              </label>
+              <label class="mode-chip is-checked" for="mode-chk-major" title="Major triads">
+                <input id="mode-chk-major" type="checkbox" data-mode-item="major" checked />
+                <span>Major</span>
+              </label>
+              <label class="mode-chip is-checked" for="mode-chk-minor" title="Minor triads">
+                <input id="mode-chk-minor" type="checkbox" data-mode-item="minor" checked />
+                <span>Minor</span>
+              </label>
+              <label class="mode-chip is-checked" for="mode-chk-seventh" title="Dominant 7th chords">
+                <input id="mode-chk-seventh" type="checkbox" data-mode-item="seventh" checked />
+                <span>7th</span>
+              </label>
+              <label class="mode-chip" for="mode-chk-maj7" title="Major 7th chords">
+                <input id="mode-chk-maj7" type="checkbox" data-mode-item="maj7" />
+                <span>Maj7</span>
+              </label>
+              <label class="mode-chip" for="mode-chk-min7" title="Minor 7th chords">
+                <input id="mode-chk-min7" type="checkbox" data-mode-item="min7" />
+                <span>Min7</span>
+              </label>
+              <label class="mode-chip" for="mode-chk-dim" title="Diminished triads">
+                <input id="mode-chk-dim" type="checkbox" data-mode-item="dim" />
+                <span>Dim</span>
+              </label>
+              <label class="mode-chip" for="mode-chk-aug" title="Augmented triads">
+                <input id="mode-chk-aug" type="checkbox" data-mode-item="aug" />
+                <span>Aug</span>
+              </label>
             </div>
           </div>
 
