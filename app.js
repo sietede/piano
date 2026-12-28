@@ -119,28 +119,28 @@ const CHORD_ROOT_SPECS = [
 ];
 
 const CHORD_QUALITY_META = {
-  major:   { intervals: [0, 4, 7],     diatonic: [0, 2, 4],    isSeventh: false, badgeKind: 'Triad' },
-  minor:   { intervals: [0, 3, 7],     diatonic: [0, 2, 4],    isSeventh: false, badgeKind: 'Triad' },
-  dim:     { intervals: [0, 3, 6],     diatonic: [0, 2, 4],    isSeventh: false, badgeKind: 'Triad' },
-  aug:     { intervals: [0, 4, 8],     diatonic: [0, 2, 4],    isSeventh: false, badgeKind: 'Triad' },
-  seventh: { intervals: [0, 4, 7, 10], diatonic: [0, 2, 4, 6], isSeventh: true,  badgeKind: '7th'   },
-  maj7:    { intervals: [0, 4, 7, 11], diatonic: [0, 2, 4, 6], isSeventh: true,  badgeKind: '7th'   },
-  min7:    { intervals: [0, 3, 7, 10], diatonic: [0, 2, 4, 6], isSeventh: true,  badgeKind: '7th'   }
+  major:   { intervals: [0, 4, 7],  diatonic: [0, 2, 4], isSeventh: false, badgeKind: 'Chord' },
+  minor:   { intervals: [0, 3, 7],  diatonic: [0, 2, 4], isSeventh: false, badgeKind: 'Chord' },
+  dim:     { intervals: [0, 3, 6],  diatonic: [0, 2, 4], isSeventh: false, badgeKind: 'Chord' },
+  aug:     { intervals: [0, 4, 8],  diatonic: [0, 2, 4], isSeventh: false, badgeKind: 'Chord' },
+  // 7th chords voiced as 3-note shell chords (5th omitted: 1-3-7)
+  seventh: { intervals: [0, 4, 10], diatonic: [0, 2, 6], isSeventh: true,  badgeKind: 'Chord' },
+  maj7:    { intervals: [0, 4, 11], diatonic: [0, 2, 6], isSeventh: true,  badgeKind: 'Chord' },
+  min7:    { intervals: [0, 3, 10], diatonic: [0, 2, 6], isSeventh: true,  badgeKind: 'Chord' }
 };
 
 const CHORD_MODE_KEYS = ['major', 'minor', 'seventh', 'maj7', 'min7', 'dim', 'aug'];
 
 const TRIAD_INVERSION_CONFIG = [
-  { inversion: 0, label: '',        order: [0, 1, 2], relSteps: [0, 2, 4] }, // Root position
-  { inversion: 1, label: '1st inv', order: [1, 2, 0], relSteps: [0, 2, 5] }, // 1st inversion
-  { inversion: 2, label: '2nd inv', order: [2, 0, 1], relSteps: [0, 3, 5] }  // 2nd inversion
+  { inversion: 0, label: '',        order: [0, 1, 2], relSteps: [0, 2, 4] }, // Root position (1-3-5)
+  { inversion: 1, label: '1st inv', order: [1, 2, 0], relSteps: [0, 2, 5] }, // 1st inversion (3-5-1)
+  { inversion: 2, label: '2nd inv', order: [2, 0, 1], relSteps: [0, 3, 5] }  // 2nd inversion (5-1-3)
 ];
 
 const SEVENTH_INVERSION_CONFIG = [
-  { inversion: 0, label: '',        order: [0, 1, 2, 3], relSteps: [0, 2, 4, 6] }, // Root position (7)
-  { inversion: 1, label: '1st inv', order: [1, 2, 3, 0], relSteps: [0, 2, 4, 5] }, // 1st inversion (6/5)
-  { inversion: 2, label: '2nd inv', order: [2, 3, 0, 1], relSteps: [0, 2, 3, 5] }, // 2nd inversion (4/3)
-  { inversion: 3, label: '3rd inv', order: [3, 0, 1, 2], relSteps: [0, 1, 3, 5] }  // 3rd inversion (4/2)
+  { inversion: 0, label: '',        order: [0, 1, 2], relSteps: [0, 2, 6] }, // Root position (1-3-7)
+  { inversion: 1, label: '1st inv', order: [1, 2, 0], relSteps: [0, 4, 5] }, // 1st inversion (3-7-1)
+  { inversion: 3, label: '3rd inv', order: [2, 0, 1], relSteps: [0, 1, 3] }  // 3rd inversion (7-1-3)
 ];
 
 /**
@@ -632,9 +632,8 @@ function getActiveHeldNotes() {
 function getWaitingPromptForCard(card) {
   if (card.type === 'chord') {
     const count = card.notes.length;
-    const label = card.isSeventh ? '7th chord' : 'triad chord';
     return {
-      main: `Play the ${label} on your Roland FP-30X`,
+      main: 'Play the chord on your Roland FP-30X',
       detail: `Hold all ${count} keys simultaneously`
     };
   }
