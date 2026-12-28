@@ -478,8 +478,9 @@ function getChordCandidatePoolForQuality(
             buildNoteFromStep(clefId, bassStep + rel, orderedVoices[i].accidental)
           );
 
-          // Ensure all chord notes fit on the 88-key Roland FP-30X (A0=21..C8=108)
-          if (notes[0].midi < 21 || notes[notes.length - 1].midi > 108) continue;
+          // Keep close-position chords in a clear, idiomatic piano register (F2 = MIDI 41 .. C8 = 108)
+          // so Bass clef chords avoid muddy sub-bass clusters while keeping single-note bass range intact.
+          if (notes[0].midi < 41 || notes[notes.length - 1].midi > 108) continue;
 
           const bassPitchName = orderedVoices[0].pitchName;
           const slashSymbol = invCfg.inversion > 0 ? `${def.shortSymbol}/${bassPitchName}` : def.shortSymbol;
