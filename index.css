@@ -919,6 +919,7 @@ html, body {
   .checkbox-row {
     flex: 1;
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
 
@@ -1119,7 +1120,7 @@ html, body {
 
   .checkbox-row {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 5px;
     width: 100%;
   }

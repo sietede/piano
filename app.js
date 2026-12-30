@@ -179,6 +179,7 @@ const state = {
   ledgerLines: 3,             // 0 | 1 | 2 | 3 | 4
   includeAccidentals: false,  // checkbox state for sharps & flats
   includeInversions: true,    // checkbox state for chord inversions (default ON)
+  brokenChords: false,        // checkbox state for block vs broken chord display
   currentCard: null,          // single-note or chord card object
   wrongGhostNotes: [],        // ghost note(s) on staff when user presses wrong key(s)
   cardStartTime: 0,
@@ -186,10 +187,11 @@ const state = {
   isTransitioning: false,
   transitionTimer: null,
 
-  // Active key tracking for simultaneous chord detection (3-note triads & 4-note 7ths)
+  // Active key tracking for simultaneous block chord and sequential broken chord detection
   heldMidiNotes: new Set(),
   staleHeldNotes: new Set(),
   toggledScreenKeys: new Set(),
+  brokenStepIndex: 0,
   lastWrongAttemptTime: 0,
 
   // Session Statistics
@@ -632,6 +634,12 @@ function getActiveHeldNotes() {
 function getWaitingPromptForCard(card) {
   if (card.type === 'chord') {
     const count = card.notes.length;
+    if (state.brokenChords) {
+      return {
+        main: 'Play the broken chord left to right',
+        detail: `${count} notes in order (0/${count} played)`
+      };
+    }
     return {
       main: 'Play the chord on your Roland FP-30X',
       detail: `Hold all ${count} keys simultaneously`
@@ -641,6 +649,23 @@ function getWaitingPromptForCard(card) {
     main: 'Play the note on your Roland FP-30X',
     detail: ''
   };
+}
+
+/**
+ * Keep the piano monitor helper text in sync with the active card and chord display mode.
+ */
+function syncPianoSubtitle() {
+  const subtitleEl = document.getElementById('piano-subtitle');
+  if (!subtitleEl || !state.currentCard) return;
+
+  if (state.currentCard.type === 'chord') {
+    const count = state.currentCard.notes.length;
+    subtitleEl.textContent = state.brokenChords
+      ? `Amber bar = active clef range • Tap ${count} keys in order (low to high)`
+      : `Amber bar = active clef range • Tap ${count} keys to build chord`;
+  } else {
+    subtitleEl.textContent = 'Amber bar = active clef range • Tap keys to test';
+  }
 }
 
 /**
@@ -655,6 +680,7 @@ function nextFlashcard(clearHeldState = false) {
   state.hadErrorOnCurrentCard = false;
   state.wrongGhostNotes = [];
   state.lastWrongAttemptTime = 0;
+  state.brokenStepIndex = 0;
   state.toggledScreenKeys.clear();
 
   if (clearHeldState) {
@@ -671,17 +697,24 @@ function nextFlashcard(clearHeldState = false) {
   clearPianoKeyHighlights();
   updatePianoRangeIndicators();
   renderFlashcard();
-
-  const subtitleEl = document.getElementById('piano-subtitle');
-  if (subtitleEl) {
-    subtitleEl.textContent =
-      state.currentCard.type === 'chord'
-        ? `Amber bar = active clef range • Tap ${state.currentCard.notes.length} keys to build chord`
-        : 'Amber bar = active clef range • Tap keys to test';
-  }
+  syncPianoSubtitle();
 
   const prompt = getWaitingPromptForCard(state.currentCard);
   setFeedbackBanner('waiting', prompt.main, prompt.detail);
+}
+
+/**
+ * Compute evenly spaced horizontal x-positions for a broken (arpeggiated) chord.
+ */
+function computeBrokenNoteXPositions(notes) {
+  const positions = new Map();
+  const count = notes.length;
+  const firstX = count <= 3 ? 186 : 168;
+  const spacing = count <= 3 ? 74 : Math.floor(200 / (count - 1));
+  notes.forEach((note, idx) => {
+    positions.set(note, firstX + idx * spacing);
+  });
+  return positions;
 }
 
 /**
@@ -771,10 +804,12 @@ function renderFlashcard(revealCorrect = false) {
   document.getElementById('current-clef-label').textContent = clefCfg.label;
   document.getElementById('current-range-tag').textContent = bounds.rangeDescription;
 
+  const isBrokenChord = card.type === 'chord' && state.brokenChords;
+
   const typeBadge = document.getElementById('card-type-badge');
   if (typeBadge) {
     if (card.type === 'chord') {
-      typeBadge.textContent = card.badgeKind;
+      typeBadge.textContent = isBrokenChord ? 'Broken Chord' : card.badgeKind;
       typeBadge.classList.remove('is-hidden');
     } else {
       typeBadge.classList.add('is-hidden');
@@ -814,8 +849,11 @@ function renderFlashcard(revealCorrect = false) {
     parts.push(renderBassClefSVG(staffLeft + 22, baseLineY));
   }
 
-  // Compute notehead x-positions for the target card (handling adjacent seconds in 7th inversions)
-  const noteXPositions = computeNoteheadXPositions(card.notes, noteX);
+  // Compute notehead x-positions (sequential for broken chords; stacked for block chords)
+  const noteXPositions = isBrokenChord
+    ? computeBrokenNoteXPositions(card.notes)
+    : computeNoteheadXPositions(card.notes, noteX);
+  const minTargetNoteX = Math.min(...card.notes.map((n) => noteXPositions.get(n)));
   const maxTargetNoteX = Math.max(...card.notes.map((n) => noteXPositions.get(n)));
 
   // 4. Optional ghost note(s) if the user pressed wrong key(s) within visible range (-9..17)
@@ -824,7 +862,7 @@ function renderFlashcard(revealCorrect = false) {
       (g) => g.stepOffset >= -9 && g.stepOffset <= 17
     );
     if (visibleGhosts.length > 0) {
-      const ghostX = maxTargetNoteX + 94;
+      const ghostX = isBrokenChord ? Math.min(416, maxTargetNoteX + 82) : maxTargetNoteX + 94;
       const ghostXPos = computeNoteheadXPositions(visibleGhosts, ghostX);
       const ghostsWithX = visibleGhosts.map((g) => ({
         stepOffset: g.stepOffset,
@@ -863,42 +901,83 @@ function renderFlashcard(revealCorrect = false) {
   }));
   parts.push(renderLedgerLinesForNotesSVG(targetNotesWithX, stepToY, '#1e1d1a', 1));
 
-  // Determine per-note match state (for live chord feedback as keys are held)
-  const activeHeld = card.type === 'chord' && !revealCorrect ? getActiveHeldNotes() : null;
-  const getNoteColor = (note) => {
+  // Determine per-note match state (for live chord feedback as keys are held or stepped through)
+  const activeHeld = card.type === 'chord' && !isBrokenChord && !revealCorrect ? getActiveHeldNotes() : null;
+  const getNoteColor = (note, idx) => {
     if (revealCorrect) return '#15803d';
+    if (isBrokenChord) {
+      return idx < state.brokenStepIndex ? '#15803d' : '#181715';
+    }
     if (activeHeld && activeHeld.has(note.midi)) return '#15803d';
     return '#181715';
   };
 
-  // 6. Accidentals (♯ or ♭) with collision-free column staggering to the left of the chord
-  const notesWithAcc = card.notes.filter((n) => n.accidental);
-  const accPositions = computeAccidentalPositions(notesWithAcc, noteX - 32, stepToY);
-  for (const note of notesWithAcc) {
-    const noteY = stepToY(note.stepOffset);
-    parts.push(
-      renderAccidentalSVG(note.accidental, accPositions.get(note), noteY, getNoteColor(note), 1)
-    );
+  // 6. Accidentals (♯ or ♭)
+  if (isBrokenChord) {
+    card.notes.forEach((note, idx) => {
+      if (!note.accidental) return;
+      const noteY = stepToY(note.stepOffset);
+      parts.push(
+        renderAccidentalSVG(note.accidental, noteXPositions.get(note) - 32, noteY, getNoteColor(note, idx), 1)
+      );
+    });
+  } else {
+    const noteIndexMap = new Map(card.notes.map((n, i) => [n, i]));
+    const notesWithAcc = card.notes.filter((n) => n.accidental);
+    const accPositions = computeAccidentalPositions(notesWithAcc, noteX - 32, stepToY);
+    for (const note of notesWithAcc) {
+      const noteY = stepToY(note.stepOffset);
+      parts.push(
+        renderAccidentalSVG(
+          note.accidental,
+          accPositions.get(note),
+          noteY,
+          getNoteColor(note, noteIndexMap.get(note)),
+          1
+        )
+      );
+    }
   }
 
   // 7. Engraved Whole Note(s) (Semibreves)
-  for (const note of card.notes) {
+  card.notes.forEach((note, idx) => {
     const noteY = stepToY(note.stepOffset);
-    parts.push(renderWholeNoteSVG(noteXPositions.get(note), noteY, getNoteColor(note), 1));
+    parts.push(renderWholeNoteSVG(noteXPositions.get(note), noteY, getNoteColor(note, idx), 1));
+  });
+
+  // Subtle cursor bar under the next expected note in broken chord mode
+  if (isBrokenChord && !revealCorrect && state.brokenStepIndex < card.notes.length) {
+    const activeNote = card.notes[state.brokenStepIndex];
+    const activeX = noteXPositions.get(activeNote);
+    const lowestStep = card.notes[0].stepOffset;
+    const markerY = Math.min(294, Math.max(stepToY(0), stepToY(lowestStep)) + 22);
+    parts.push(
+      `<rect x="${activeX - 12}" y="${markerY}" width="24" height="3.5" rx="1.75" fill="#d97706" />`
+    );
   }
 
   // 8. Note / Chord name badge on reveal/success
   if (revealCorrect) {
     if (card.type === 'chord') {
-      const avgStep = (card.notes[0].stepOffset + card.notes[card.notes.length - 1].stepOffset) / 2;
-      const badgeY = Math.max(44, Math.min(266, stepToY(avgStep)));
       const titleText = card.badgeTitle;
       const subText = card.notesDisplay;
       const subFontSize = card.isSeventh ? 10.0 : 10.8;
       const subCharWidth = card.isSeventh ? 6.2 : 6.8;
       const estWidth = Math.max(titleText.length * 8.4 + 22, subText.length * subCharWidth + 20, 126);
       const badgeWidth = Math.min(188, Math.round(estWidth));
-      const badgeX = Math.min(maxTargetNoteX + 30, staffRight - badgeWidth - 10);
+
+      let badgeX;
+      let badgeY;
+      if (isBrokenChord) {
+        const centerX = (minTargetNoteX + maxTargetNoteX) / 2;
+        badgeX = Math.max(120, Math.min(staffRight - badgeWidth - 10, Math.round(centerX - badgeWidth / 2)));
+        const minNoteY = stepToY(card.notes[card.notes.length - 1].stepOffset);
+        badgeY = minNoteY > 82 ? 34 : 276;
+      } else {
+        const avgStep = (card.notes[0].stepOffset + card.notes[card.notes.length - 1].stepOffset) / 2;
+        badgeY = Math.max(44, Math.min(266, stepToY(avgStep)));
+        badgeX = Math.min(maxTargetNoteX + 30, staffRight - badgeWidth - 10);
+      }
 
       parts.push(`
         <g transform="translate(${badgeX}, ${badgeY})">
@@ -1220,7 +1299,45 @@ function handleNotePressed(midiNote, sourceLabel = 'MIDI') {
     return;
   }
 
-  // --- Chord Evaluation (Triads & 7th Chords) ---
+  // --- Broken Chord Evaluation (sequential left-to-right) ---
+  if (state.brokenChords) {
+    if (!isOnScreen && state.toggledScreenKeys.size > 0) {
+      state.toggledScreenKeys.clear();
+    }
+
+    const expectedNote = card.notes[state.brokenStepIndex];
+    if (!expectedNote) return;
+
+    if (midiNote === expectedNote.midi) {
+      state.brokenStepIndex++;
+      state.wrongGhostNotes = [];
+      const cardContainer = document.getElementById('flashcard-container');
+      if (cardContainer) cardContainer.classList.remove('state-error');
+
+      if (state.brokenStepIndex >= card.notes.length) {
+        completeCurrentCard(sourceLabel);
+        return;
+      }
+
+      syncBrokenChordPianoHighlights();
+      renderFlashcard(false);
+
+      const playedNames = card.notes
+        .slice(0, state.brokenStepIndex)
+        .map((n) => n.displayName)
+        .join(', ');
+      setFeedbackBanner(
+        'waiting',
+        `Play note ${state.brokenStepIndex + 1} of ${card.notes.length} (${state.brokenStepIndex}/${card.notes.length} played)`,
+        `Played: ${playedNames}`
+      );
+    } else {
+      recordBrokenChordWrongKey(midiNote, expectedNote);
+    }
+    return;
+  }
+
+  // --- Block Chord Evaluation (Triads & 7th Chords) ---
   if (isOnScreen) {
     if (state.toggledScreenKeys.has(midiNote)) {
       // Toggle an already-selected on-screen chord key back off
@@ -1253,6 +1370,79 @@ function handleNotePressed(midiNote, sourceLabel = 'MIDI') {
 }
 
 /**
+ * Refresh piano key highlights for an in-progress broken chord card.
+ */
+function syncBrokenChordPianoHighlights(flashWrongMidi = null) {
+  const card = state.currentCard;
+  if (!card || card.type !== 'chord') return;
+
+  clearPianoKeyHighlights();
+  const playedMidis = new Set(
+    card.notes.slice(0, state.brokenStepIndex).map((n) => n.midi)
+  );
+  playedMidis.forEach((midi) => {
+    highlightPianoKey(midi, 'held', false);
+  });
+
+  if (flashWrongMidi !== null) {
+    highlightPianoKey(flashWrongMidi, 'wrong', false);
+    const keyEl = state.keyElementsByMidi.get(flashWrongMidi);
+    if (keyEl) {
+      setTimeout(() => {
+        if (state.isTransitioning || !state.currentCard || state.currentCard !== card) return;
+        keyEl.classList.remove('key-wrong', 'key-active');
+        if (playedMidis.has(flashWrongMidi)) {
+          keyEl.classList.add('key-held');
+        }
+      }, 320);
+    }
+  }
+}
+
+/**
+ * Record a wrong or out-of-order key press during a broken chord card.
+ */
+function recordBrokenChordWrongKey(midiNote, expectedNote) {
+  const card = state.currentCard;
+  if (!card || card.type !== 'chord') return;
+
+  const now = performance.now();
+  if (now - state.lastWrongAttemptTime > 100) {
+    state.stats.totalPresses++;
+    state.lastWrongAttemptTime = now;
+  }
+  state.hadErrorOnCurrentCard = true;
+  state.stats.streak = 0;
+
+  state.wrongGhostNotes = [midiToStaffPosition(midiNote, card.clef, card.preferFlat)];
+  syncBrokenChordPianoHighlights(midiNote);
+  renderFlashcard(false);
+  updateStatsUI();
+
+  let hint;
+  if (card.midiSet.has(midiNote)) {
+    hint =
+      midiNote < expectedNote.midi
+        ? 'Play left to right — next note is higher ↑'
+        : 'Play left to right — play the lower note first ↓';
+  } else {
+    hint = midiNote < expectedNote.midi ? 'Try a higher key ↑' : 'Try a lower key ↓';
+  }
+
+  const pressedName = midiToNoteName(midiNote, card.preferFlat);
+  const cardContainer = document.getElementById('flashcard-container');
+  cardContainer.classList.remove('state-success', 'state-error');
+  void cardContainer.offsetWidth;
+  cardContainer.classList.add('state-error');
+
+  setFeedbackBanner(
+    'error',
+    `Incorrect — You pressed ${pressedName}`,
+    `MIDI ${midiNote} • ${hint}`
+  );
+}
+
+/**
  * Handle a MIDI Note Off (or velocity 0 Note On) event.
  */
 function handleNoteReleased(midiNote) {
@@ -1262,7 +1452,12 @@ function handleNoteReleased(midiNote) {
   const keyEl = state.keyElementsByMidi.get(midiNote);
   if (keyEl) keyEl.classList.remove('key-active');
 
-  if (!state.currentCard || state.isTransitioning || state.currentCard.type !== 'chord') {
+  if (
+    !state.currentCard ||
+    state.isTransitioning ||
+    state.currentCard.type !== 'chord' ||
+    state.brokenChords
+  ) {
     return;
   }
 
@@ -2075,15 +2270,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Practice checklist ('notes', 'major', 'minor', 'seventh', 'maj7', 'min7', 'dim', 'aug')
   const inversionsLabel = document.getElementById('inversions-toggle-label');
+  const brokenChordsLabel = document.getElementById('broken-chords-toggle-label');
   const modeCheckboxes = Array.from(document.querySelectorAll('input[data-mode-item]'));
 
-  const syncInversionsVisibility = () => {
-    if (!inversionsLabel) return;
+  const syncChordOptionsVisibility = () => {
     const hasAnyChordMode = CHORD_MODE_KEYS.some((k) => state.enabledModes.has(k));
-    if (hasAnyChordMode) {
-      inversionsLabel.classList.remove('is-hidden');
-    } else {
-      inversionsLabel.classList.add('is-hidden');
+    if (inversionsLabel) {
+      inversionsLabel.classList.toggle('is-hidden', !hasAnyChordMode);
+    }
+    if (brokenChordsLabel) {
+      brokenChordsLabel.classList.toggle('is-hidden', !hasAnyChordMode);
     }
   };
 
@@ -2097,7 +2293,7 @@ document.addEventListener('DOMContentLoaded', () => {
         chip.classList.toggle('is-checked', checked);
       }
     });
-    syncInversionsVisibility();
+    syncChordOptionsVisibility();
   };
 
   if (modeCheckboxes.length > 0) {
@@ -2127,7 +2323,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
   } else {
-    syncInversionsVisibility();
+    syncChordOptionsVisibility();
   }
 
   // Ledger lines dropdown ('0' .. '4')
@@ -2154,6 +2350,28 @@ document.addEventListener('DOMContentLoaded', () => {
     inversionsCheckbox.addEventListener('change', (e) => {
       state.includeInversions = e.target.checked;
       nextFlashcard();
+    });
+  }
+
+  // Broken Chords checkbox (unchecked = block chords, checked = arpeggiated left-to-right)
+  const brokenChordsCheckbox = document.getElementById('toggle-broken-chords');
+  if (brokenChordsCheckbox) {
+    state.brokenChords = brokenChordsCheckbox.checked;
+    brokenChordsCheckbox.addEventListener('change', (e) => {
+      state.brokenChords = e.target.checked;
+      if (state.currentCard && state.currentCard.type === 'chord' && !state.isTransitioning) {
+        state.brokenStepIndex = 0;
+        state.wrongGhostNotes = [];
+        state.toggledScreenKeys.clear();
+        state.staleHeldNotes = new Set(state.heldMidiNotes);
+        const cardContainer = document.getElementById('flashcard-container');
+        if (cardContainer) cardContainer.classList.remove('state-error', 'state-success');
+        clearPianoKeyHighlights();
+        syncPianoSubtitle();
+        renderFlashcard(false);
+        const prompt = getWaitingPromptForCard(state.currentCard);
+        setFeedbackBanner('waiting', prompt.main, prompt.detail);
+      }
     });
   }
 
