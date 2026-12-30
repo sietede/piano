@@ -704,15 +704,30 @@ function nextFlashcard(clearHeldState = false) {
 }
 
 /**
- * Compute evenly spaced horizontal x-positions for a broken (arpeggiated) chord.
+ * Compute compact, optically spaced horizontal x-positions for a broken (arpeggiated) chord.
+ * Mirrors engraved sheet music: tight spacing between natural eighth notes, expanding only
+ * when the following note carries a sharp or flat accidental.
  */
 function computeBrokenNoteXPositions(notes) {
   const positions = new Map();
-  const count = notes.length;
-  const firstX = count <= 3 ? 186 : 168;
-  const spacing = count <= 3 ? 74 : Math.floor(200 / (count - 1));
+  if (notes.length === 0) return positions;
+
+  const baseSpacing = 46;
+  const accidentalExtra = 14;
+  const xs = [0];
+
+  for (let i = 1; i < notes.length; i++) {
+    const gap = notes[i].accidental ? baseSpacing + accidentalExtra : baseSpacing;
+    xs.push(xs[i - 1] + gap);
+  }
+
+  // Center the beamed group comfortably inside the staff area (between clef ~122 and right barline 486)
+  const totalSpan = xs[xs.length - 1];
+  const targetCenter = notes[0].accidental ? 262 : 254;
+  const startX = Math.max(166, Math.round(targetCenter - totalSpan / 2));
+
   notes.forEach((note, idx) => {
-    positions.set(note, firstX + idx * spacing);
+    positions.set(note, startX + xs[idx]);
   });
   return positions;
 }
@@ -918,7 +933,7 @@ function renderFlashcard(revealCorrect = false) {
       if (!note.accidental) return;
       const noteY = stepToY(note.stepOffset);
       parts.push(
-        renderAccidentalSVG(note.accidental, noteXPositions.get(note) - 32, noteY, getNoteColor(note, idx), 1)
+        renderAccidentalSVG(note.accidental, noteXPositions.get(note) - 26, noteY, getNoteColor(note, idx), 1)
       );
     });
   } else {
@@ -939,18 +954,101 @@ function renderFlashcard(revealCorrect = false) {
     }
   }
 
-  // 7. Engraved Whole Note(s) (Semibreves)
-  card.notes.forEach((note, idx) => {
-    const noteY = stepToY(note.stepOffset);
-    parts.push(renderWholeNoteSVG(noteXPositions.get(note), noteY, getNoteColor(note, idx), 1));
-  });
+  // 7. Engraved Notes (beamed eighth notes for broken chords; whole notes for single/block chords)
+  let brokenVisualTopY = null;
+  let brokenVisualBottomY = null;
+
+  if (isBrokenChord) {
+    const minStep = card.notes[0].stepOffset;
+    const maxStep = card.notes[card.notes.length - 1].stepOffset;
+    // Standard engraving rule: middle staff line (stepOffset = 4) determines stem direction
+    const stemUp = minStep + maxStep < 8;
+    const stemDx = stemUp ? 11.1 : -11.1;
+    const stemStartDy = stemUp ? -2.0 : 2.0;
+    const stemWidth = 2.4;
+    const stemHalf = stemWidth / 2;
+    const beamThickness = 7.5;
+    const minStemLen = 48;
+    const targetStemLen = 60;
+
+    const noteMetas = card.notes.map((note, idx) => {
+      const cx = noteXPositions.get(note);
+      const cy = stepToY(note.stepOffset);
+      return {
+        note,
+        idx,
+        cx,
+        cy,
+        stemX: cx + stemDx,
+        color: getNoteColor(note, idx)
+      };
+    });
+
+    const firstMeta = noteMetas[0];
+    const lastMeta = noteMetas[noteMetas.length - 1];
+    const stemSpanX = Math.max(1, lastMeta.stemX - firstMeta.stemX);
+    const maxBeamDeltaY = Math.min(22, stemSpanX * 0.22);
+    const beamDeltaY = Math.max(-maxBeamDeltaY, Math.min(maxBeamDeltaY, (lastMeta.cy - firstMeta.cy) * 0.45));
+    const midStemX = (firstMeta.stemX + lastMeta.stemX) / 2;
+    let baseMidBeamY = (firstMeta.cy + lastMeta.cy) / 2 + (stemUp ? -targetStemLen : targetStemLen);
+
+    const rawBeamYAt = (x, midY) => midY + ((x - midStemX) / stemSpanX) * beamDeltaY;
+
+    // Shift beam parallel if any notehead would end up with too short a stem
+    if (stemUp) {
+      let minShift = 0;
+      for (const m of noteMetas) {
+        const needed = m.cy - minStemLen - rawBeamYAt(m.stemX, baseMidBeamY);
+        if (needed < minShift) minShift = needed;
+      }
+      baseMidBeamY += minShift;
+    } else {
+      let maxShift = 0;
+      for (const m of noteMetas) {
+        const needed = m.cy + minStemLen - rawBeamYAt(m.stemX, baseMidBeamY);
+        if (needed > maxShift) maxShift = needed;
+      }
+      baseMidBeamY += maxShift;
+    }
+
+    const beamYAt = (x) => Math.max(16, Math.min(294, rawBeamYAt(x, baseMidBeamY)));
+
+    const xLeft = firstMeta.stemX - stemHalf;
+    const xRight = lastMeta.stemX + stemHalf;
+    const yLeftOuter = beamYAt(xLeft);
+    const yRightOuter = beamYAt(xRight);
+    const innerOffset = stemUp ? beamThickness : -beamThickness;
+    const beamColor = revealCorrect ? '#15803d' : '#181715';
+
+    // Draw noteheads, stems, and connecting beam
+    for (const m of noteMetas) {
+      const tipY = beamYAt(m.stemX);
+      const stemTipEndY = stemUp ? tipY + 1.0 : tipY - 1.0;
+      parts.push(
+        `<line x1="${m.stemX}" y1="${m.cy + stemStartDy}" x2="${m.stemX}" y2="${stemTipEndY}" stroke="${m.color}" stroke-width="${stemWidth}" stroke-linecap="butt" />`
+      );
+      parts.push(renderFilledNoteheadSVG(m.cx, m.cy, m.color, 1));
+    }
+
+    parts.push(
+      `<polygon points="${xLeft},${yLeftOuter} ${xRight},${yRightOuter} ${xRight},${yRightOuter + innerOffset} ${xLeft},${yLeftOuter + innerOffset}" fill="${beamColor}" />`
+    );
+
+    const beamYs = [yLeftOuter, yRightOuter, yLeftOuter + innerOffset, yRightOuter + innerOffset];
+    brokenVisualTopY = Math.min(...noteMetas.map((m) => m.cy - 11), ...beamYs);
+    brokenVisualBottomY = Math.max(...noteMetas.map((m) => m.cy + 11), ...beamYs);
+  } else {
+    card.notes.forEach((note, idx) => {
+      const noteY = stepToY(note.stepOffset);
+      parts.push(renderWholeNoteSVG(noteXPositions.get(note), noteY, getNoteColor(note, idx), 1));
+    });
+  }
 
   // Subtle cursor bar under the next expected note in broken chord mode
   if (isBrokenChord && !revealCorrect && state.brokenStepIndex < card.notes.length) {
     const activeNote = card.notes[state.brokenStepIndex];
     const activeX = noteXPositions.get(activeNote);
-    const lowestStep = card.notes[0].stepOffset;
-    const markerY = Math.min(294, Math.max(stepToY(0), stepToY(lowestStep)) + 22);
+    const markerY = Math.min(298, Math.max(stepToY(0), brokenVisualBottomY) + 18);
     parts.push(
       `<rect x="${activeX - 12}" y="${markerY}" width="24" height="3.5" rx="1.75" fill="#d97706" />`
     );
@@ -971,8 +1069,15 @@ function renderFlashcard(revealCorrect = false) {
       if (isBrokenChord) {
         const centerX = (minTargetNoteX + maxTargetNoteX) / 2;
         badgeX = Math.max(120, Math.min(staffRight - badgeWidth - 10, Math.round(centerX - badgeWidth / 2)));
-        const minNoteY = stepToY(card.notes[card.notes.length - 1].stepOffset);
-        badgeY = minNoteY > 82 ? 34 : 276;
+        const spaceAbove = brokenVisualTopY - 8;
+        const spaceBelow = 304 - brokenVisualBottomY;
+        if (spaceAbove >= 56 && (spaceAbove >= spaceBelow || spaceBelow < 56)) {
+          badgeY = 34;
+        } else if (spaceBelow >= 56) {
+          badgeY = 276;
+        } else {
+          badgeY = spaceAbove >= spaceBelow ? 26 : 284;
+        }
       } else {
         const avgStep = (card.notes[0].stepOffset + card.notes[card.notes.length - 1].stepOffset) / 2;
         badgeY = Math.max(44, Math.min(266, stepToY(avgStep)));
@@ -1069,6 +1174,17 @@ function renderWholeNoteSVG(cx, cy, color = '#181715', opacity = 1) {
       <ellipse cx="${cx}" cy="${cy}" rx="13.8" ry="9.2"
                fill="${color}" mask="url(#${maskId})" />
     </g>
+  `;
+}
+
+/**
+ * Render an authentic tilted filled notehead for beamed eighth notes.
+ */
+function renderFilledNoteheadSVG(cx, cy, color = '#181715', opacity = 1) {
+  return `
+    <ellipse cx="${cx}" cy="${cy}" rx="12.5" ry="8.4"
+             transform="rotate(-20 ${cx} ${cy})"
+             fill="${color}" opacity="${opacity}" />
   `;
 }
 
